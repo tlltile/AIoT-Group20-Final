@@ -82,11 +82,11 @@ The planned design connects both devices to a shared cloud backend. The Phase 1 
 - [x] Prior live ADC read and Heart write/read verified by the project team
 - [x] Firestore Event Service functional verification complete. All 15 offline tests and 12 live integration checks passed.
 - [x] Pending-event composite index created and verified with the live query.
+- [x] Phase 2 functional verification complete. All 27 offline tests and seven controlled live verification groups passed.
+- [x] Device authentication and recipient isolation passed the documented checks. Concurrent Heart sends and a fresh-process replay returned one event ID. Replaying an older Mood preserved the latest Mood and its timestamp. See [API contracts and verification](backend/API.md).
 
 ### Pending
 
-- [ ] Flask REST API and device authentication
-- [ ] Send-request deduplication and latest Mood state persistence
 - [ ] Cloud Run deployment
 - [ ] ESP32-to-Cloud event transmission
 - [ ] Two-device communication and acknowledgment
@@ -114,7 +114,7 @@ AIoT-Group20-Final/
 
 ## Firestore event service
 
-All functions use the `events` collection. The client initializes on first use with ADC.
+The Phase 1 functions below use the `events` collection. The client initializes on first use with ADC.
 
 | Function | Result |
 |---|---|
@@ -127,7 +127,7 @@ All functions use the `events` collection. The client initializes on first use w
 ID validation rejects empty strings, whitespace, nonprintable characters, slashes,
 reserved Firestore IDs, and IDs exceeding 1,500 UTF-8 bytes. Creation rejects
 self-directed events. Invalid arguments raise `ValueError`. The caller currently
-supplies the recipient identity. Device authentication belongs to the future API.
+supplies the recipient identity. The Flask API derives it from device authentication.
 
 New events contain `event_id`, `type` (heart or mood), `sender_id`, `recipient_id`,
 `status` (pending), and `created_at` (server timestamp). Mood events also carry
@@ -151,7 +151,8 @@ From the repository root in PowerShell, using the existing virtual environment:
 Tests inject a mock client and exercise the transaction callback offline. They
 check query construction and model expected results on fixtures. Separate live
 checks verified server timestamps, ordered retrieval, recipient isolation, and
-repeat acknowledgment. Transaction retries under contention remain untested.
+repeat acknowledgment. The two-client deduplication test used the existing
+Firestore indexes. Broader contention and network-failure scenarios remain untested.
 
 ### Future live integration tests
 
@@ -206,7 +207,7 @@ Team members can develop on separate feature branches and merge tested changes t
 
 ## Current Status
 
-**Phase 1 accepted — Hardware prototype and verified Firestore event service.**
+**Phases 1 and 2 accepted. Cloud Run deployment and physical ESP32 integration are pending.**
 
 Local Mood/Heart interactions, OLED feedback, NeoPixel feedback, Wi-Fi, and HTTPS connectivity have been verified on a development ESP32.
 

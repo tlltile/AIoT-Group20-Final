@@ -175,3 +175,73 @@ class EventTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             service.acknowledge_event("x", "b")
         self.client.transaction.return_value.update.assert_not_called()
+
+
+class SendTransactionTests(unittest.TestCase):
+    """Exercise transaction callbacks against stored fixtures without ADC."""
+
+    def setUp(self):
+        self.docs = {}
+        self.ops = []
+        self.tx = Mock()
+        client = Mock()
+        client.transaction.return_value = self.tx
+        client.collection.side_effect = self.collection
+        client_patch = patch.object(service, "_client", return_value=client)
+        client_patch.start()
+        self.addCleanup(client_patch.stop)
+        wrapper = patch.object(service.firestore, "transactional", lambda callback: callback)
+        wrapper.start()
+        self.addCleanup(wrapper.stop)
+        self.tx.create.side_effect = self.create
+        self.tx.set.side_effect = self.write
+
+    def collection(self, name):
+        def document(key=None):
+            key = key or f"auto-{len(self.docs)}"
+            path = (name, key)
+            ref = Mock(id=key, path=path)
+
+            def read(transaction=None):
+                if name == "send_requests":
+                    self.assertIs(transaction, self.tx)
+                return Mock(exists=path in self.docs,
+                            to_dict=Mock(return_value=self.docs.get(path)))
+
+            ref.get.side_effect = read
+            return ref
+        return Mock(document=document)
+
+    def create(self, ref, data):
+        self.assertNotIn(ref.path, self.docs)
+        self.write(ref, data)
+
+    def write(self, ref, data):
+        self.ops.append(ref.path)
+        self.docs[ref.path] = data
+
+    def test_mood_replay_preserves_newer_state(self):
+        self.assertIsNone(service.get_latest_mood("a"))
+        first, _ = service.send_event("a", "b", "one", "mood", "Good")
+        second, created = service.send_event("a", "b", "two", "mood", "Busy")
+        self.assertTrue(created)
+        self.assertNotEqual(first, second)
+        self.assertEqual(service.send_event("a", "b", "one", "mood", "Good"), (first, False))
+        self.assertEqual(len(self.ops), 6)
+        self.assertEqual(service.get_latest_mood("a"), {
+            "mood": "Busy", "event_id": second, "updated_at": service.firestore.SERVER_TIMESTAMP})
+        self.assertEqual(self.docs["events", first], {
+            "event_id": first, "sender_id": "a", "recipient_id": "b", "mood": "Good",
+            "type": "mood", "status": "pending", "created_at": service.firestore.SERVER_TIMESTAMP})
+
+    def test_conflict_and_sender_scope(self):
+        first, created = service.send_event("a", "b", "one", "heart")
+        self.assertTrue(created)
+        self.assertEqual(service.send_event("a", "b", "one", "heart"), (first, False))
+        with self.assertRaises(service.EventConflict):
+            service.send_event("a", "b", "one", "mood", "Good")
+        self.assertEqual(len(self.ops), 2)
+        second, created = service.send_event("b", "a", "one", "heart")
+        self.assertTrue(created)
+        self.assertNotEqual(first, second)
+        self.assertIsNone(service.get_latest_mood("a"))
