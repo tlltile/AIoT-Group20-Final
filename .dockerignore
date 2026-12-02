@@ -1,0 +1,8 @@
+**
+!Dockerfile
+!backend
+backend/**
+!backend/requirements.txt
+!backend/app.py
+!backend/device_auth.py
+!backend/firestore_service.py
