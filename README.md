@@ -36,7 +36,7 @@ ESP32 Device A                 ESP32 Device B
        +---------- Wi-Fi -------------+
                       |
                 HTTPS Backend
-              (GCP VM / Cloud Run)
+              (Cloud Run target)
                       |
              +--------+--------+
              |                 |
@@ -47,7 +47,7 @@ ESP32 Device A                 ESP32 Device B
        Interaction Data   Personalization
 ```
 
-Both devices communicate with a shared cloud backend. Firestore stores interaction events and shared states, while Gemini provides context-aware AI responses.
+The planned design connects both devices to a shared cloud backend. The Phase 1 service stores interaction events in Firestore. Shared companion state and Gemini responses are planned.
 
 ## Technology Stack
 
@@ -79,11 +79,15 @@ Both devices communicate with a shared cloud backend. Firestore stores interacti
 - [x] GCP project and education credits verified
 - [x] Firestore database created
 - [x] Firestore `events` collection and test document created manually
+- [x] Prior live ADC read and Heart write/read verified by the project team
+- [x] Firestore Event Service functional verification complete. All 15 offline tests and 12 live integration checks passed.
+- [x] Pending-event composite index created and verified with the live query.
 
 ### Pending
 
-- [ ] Python Cloud Backend API
-- [ ] Firestore SDK integration
+- [ ] Flask REST API and device authentication
+- [ ] Send-request deduplication and latest Mood state persistence
+- [ ] Cloud Run deployment
 - [ ] ESP32-to-Cloud event transmission
 - [ ] Two-device communication and acknowledgment
 - [ ] Gemini API integration
@@ -108,6 +112,81 @@ AIoT-Group20-Final/
 
 *The repository structure is planned and will be populated as development progresses.*
 
+## Firestore event service
+
+All functions use the `events` collection. The client initializes on first use with ADC.
+
+| Function | Result |
+|---|---|
+| `create_heart_event(sender_id, recipient_id)` | Creates a pending Heart and returns its generated document ID. |
+| `create_mood_event(sender_id, recipient_id, mood)` | Same lifecycle, with one of Good, Okay, Tired, Busy (case-sensitive). |
+| `get_event(event_id)` | Event dictionary including its document ID, or `None` if missing. |
+| `get_pending_events(recipient_id, limit=20)` | Oldest pending events for this recipient, up to an integer limit of 1–100. Equal timestamps sort by ascending document ID. |
+| `acknowledge_event(event_id, recipient_id)` | Transactionally returns `True` on first acknowledgment and `False` on repeat, preserving the first timestamp. Raises `KeyError` for missing events, `PermissionError` for a recipient mismatch, and `ValueError` for an unsupported transition. |
+
+ID validation rejects empty strings, whitespace, nonprintable characters, slashes,
+reserved Firestore IDs, and IDs exceeding 1,500 UTF-8 bytes. Creation rejects
+self-directed events. Invalid arguments raise `ValueError`. The caller currently
+supplies the recipient identity. Device authentication belongs to the future API.
+
+New events contain `event_id`, `type` (heart or mood), `sender_id`, `recipient_id`,
+`status` (pending), and `created_at` (server timestamp). Mood events also carry
+`mood`. Acknowledgment sets `status` to acknowledged and adds `acknowledged_at`
+as a server timestamp. Direct reads use the document key as the returned event ID.
+
+Firestore ordering by `created_at` excludes documents missing that field, including
+`test_heart_001`. Direct lookup still returns those documents without synthesizing
+a timestamp. No migration is required for direct reads. The verified pending query
+uses a collection-scope composite index on `events` with `recipient_id ASC`,
+`status ASC`, and `created_at ASC`, with the default final `__name__ ASC` ordering.
+
+### Offline tests
+
+From the repository root in PowerShell, using the existing virtual environment:
+
+```powershell
+.\.venv\Scripts\python.exe -B -m unittest discover -s tests -v
+```
+
+Tests inject a mock client and exercise the transaction callback offline. They
+check query construction and model expected results on fixtures. Separate live
+checks verified server timestamps, ordered retrieval, recipient isolation, and
+repeat acknowledgment. Transaction retries under contention remain untested.
+
+### Future live integration tests
+
+Run only after separate approval with ADC configured for `eecs-e4764-aiot`.
+The first command only reads the existing legacy document.
+
+```powershell
+.\.venv\Scripts\python.exe -B -m backend.test_firestore
+```
+
+The following PowerShell command creates two new test documents and acknowledges
+only those documents. It uses a fresh recipient each run and leaves both records
+in Firestore. The pending-query index must be ready.
+
+```powershell
+@'
+from uuid import uuid4
+from backend import firestore_service as s
+
+r = "integration-" + uuid4().hex
+h = s.create_heart_event("integration-sender", r)
+m = s.create_mood_event("integration-sender", r, "Good")
+rows = s.get_pending_events(r)
+assert {e["event_id"] for e in rows} == {h, m}
+assert all(e["created_at"] is not None for e in rows)
+for key in (h, m):
+    assert s.acknowledge_event(key, r)
+    first = s.get_event(key)["acknowledged_at"]
+    assert first is not None and not s.acknowledge_event(key, r)
+    assert s.get_event(key)["acknowledged_at"] == first
+assert s.get_pending_events(r) == []
+print("Live lifecycle passed")
+'@ | .\.venv\Scripts\python.exe -B -
+```
+
 ## Team Collaboration
 
 Development is divided into three main workstreams:
@@ -127,7 +206,7 @@ Team members can develop on separate feature branches and merge tested changes t
 
 ## Current Status
 
-**Active development — Hardware prototype and initial cloud database setup.**
+**Phase 1 accepted — Hardware prototype and verified Firestore event service.**
 
 Local Mood/Heart interactions, OLED feedback, NeoPixel feedback, Wi-Fi, and HTTPS connectivity have been verified on a development ESP32.
 
