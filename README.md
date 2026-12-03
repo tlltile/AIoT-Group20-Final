@@ -228,6 +228,10 @@ rejection still need physical verification. Peer Mood and retry state are
 RAM-based. Two-board integration, the final 128×64 panel, vibration, and battery
 operation remain pending. [Event IDs and COM3 procedure](firmware/BOARD_TEST.md)
 
+**Phase 5B** adds a shared pet backed by Firestore, a separate authenticated
+processor, and authenticated pet reads. [Pet design and firmware handoff](backend/PET_AI.md)
+· [Live evaluation](evaluation/PHASE5B.md)
+
 ---
 
 **Group 20 — Columbia University, Fall 2026**

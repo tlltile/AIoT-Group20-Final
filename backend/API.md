@@ -30,6 +30,24 @@ including sender and recipient overrides, are rejected. All responses are JSON.
 | POST /events | `{"type":"heart","request_id":"press-1"}` or `{"type":"mood","mood":"Good","request_id":"press-2"}` | 201 `{"event_id":"evt1","created":true}`. Replay returns 200 with the same ID and `created:false`. |
 | GET /events?limit=20 | Authenticated recipient's pending inbox. Optional integer 1–100, default 20. | 200 `{"events":[{"event_id":"evt1","type":"heart","sender_id":"device_A","recipient_id":"device_B","created_at":"2026-12-02T12:00:00.000000Z","status":"pending"}]}` |
 | POST /events/ack | `{"event_id":"evt1"}` | 200 `{"event_id":"evt1","acknowledged":true,"changed":true}`. Repeat returns `changed:false`. |
+| GET /pet | Paired device bearer token | 200 with the latest shared pet snapshot, described below. |
+| POST /pet/process | Paired device bearer token, empty body | 200 `{"processed":true,"event_id":"evt1","source":"generated"}` or `{"processed":false}` when no job was claimed. |
+
+The pet snapshot is `{"name":"Mochi","revision":1,"state":{"happiness":54,"energy":51,"bond":3},"lines":["Heart received","Closer together"],"source":"rule","event_id":"evt1"}`.
+Before processing the first event, revision is 0, stats are 50/50/0, lines
+are empty, and source and event ID are null. Afterwards event ID is the
+accepted send ID, revision is a positive integer and source is `rule`,
+`generated`, or `fallback`. Lines contain one or two printable ASCII strings
+of at most 16 characters. Pet reads use `Cache-Control: no-store` and never
+invoke inference. While an inference request is in progress, a read can
+return its committed rule response before the same revision gains final lines.
+
+After a successful send, a device or demo operator can issue a separate
+`POST /pet/process` to consume the oldest queued event for the pair. Repeat
+to drain a backlog. Use a request timeout longer than the Gemini transport
+timeout plus Firestore overhead. A retry may process the next event. Render
+the latest `GET /pet` response using the revision and lines, and keep ordinary
+send, inbox and acknowledgment loops independent of this optional call.
 
 Generate one request ID per deliberate send. Reuse it for retries, including
 after reconnecting. IDs accept 1–128 ASCII letters, digits, hyphens, or

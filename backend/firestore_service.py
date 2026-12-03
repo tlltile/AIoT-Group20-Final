@@ -105,7 +105,7 @@ def acknowledge_event(event_id, recipient_id):
     return firestore.transactional(_apply_ack)(client.transaction(), ref, recipient_id)
 
 
-def send_event(sender_id, recipient_id, request_id, event_type, mood=None):
+def send_event(sender_id, recipient_id, request_id, event_type, mood=None, *, pet_outbox=False):
     """Return (event_id, created) for a device-scoped idempotent send."""
     _validate_id(sender_id, "sender_id")
     _validate_id(recipient_id, "recipient_id")
@@ -143,6 +143,13 @@ def send_event(sender_id, recipient_id, request_id, event_type, mood=None):
         if event_type == "mood":
             state = client.collection("latest_moods").document(sender_id)
             transaction.set(state, {"mood": mood, "event_id": event.id, "updated_at": stamp})
+        if pet_outbox:
+            from backend.pet_firestore import pair_ref
+            pair = pair_ref(client, sender_id, recipient_id)
+            transaction.create(pair.collection("outbox").document(event.id), {
+                "sender": "device_A" if sender_id < recipient_id else "device_B",
+                "kind": event_type, "mood": mood, "created_at": stamp,
+            })
         return event.id, True
 
     return send(client.transaction())

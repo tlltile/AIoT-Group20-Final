@@ -30,6 +30,7 @@ gcloud run deploy mood-api --project=eecs-e4764-aiot --region=us-east1 --source=
   --service-account=mood-api-runtime@eecs-e4764-aiot.iam.gserviceaccount.com `
   --build-service-account=projects/eecs-e4764-aiot/serviceAccounts/mood-api-build@eecs-e4764-aiot.iam.gserviceaccount.com `
   --set-secrets="DEVICE_A_TOKEN=mood-device-a-token:1,DEVICE_B_TOKEN=mood-device-b-token:1" `
+  --update-env-vars="PET_GEMINI_BACKEND=vertex,PET_GEMINI_MODEL=gemini-3.5-flash-lite,GOOGLE_CLOUD_PROJECT=eecs-e4764-aiot,GOOGLE_CLOUD_LOCATION=global" `
   --ingress=all --invoker-iam-check --allow-unauthenticated --port=8080 `
   --min=0 --max=2 --cpu=1 --memory=512Mi --timeout=60s --concurrency=4 --cpu-throttling
 ```
@@ -46,3 +47,42 @@ and the final isolated inbox was empty. Existing demo records received no writes
 The verification tag was removed. Final HTTPS checks confirmed public health,
 401 for an unauthenticated inbox, and successful reads with both demo tokens.
 The remaining integration step is to call the API from the physical ESP32s.
+
+## Phase 5B rollout
+
+Isolated revision `mood-api-00005-kuj` generated a Heart and a Tired Mood
+reply using real Vertex AI. A pair of concurrent processor requests for one
+Heart produced one revision increment. The tagged checks verified delivery,
+request replay and conflict, recipient-only acknowledgment, pet authentication
+and matching pet reads for both participants. A separate isolated Flask
+test used live Firestore and an injected Gemini timeout to verify the fallback
+and confirm that delivery and acknowledgment still worked.
+
+Revision `mood-api-00006-duv` serves production traffic with the original
+`device_A` / `device_B` pairing. Pre- and post-promotion checks verified
+health, authentication, authenticated inbox reads and the shared pet
+snapshot using read-only requests. Revision `mood-api-00003-scw` is the
+previous working rollback target.
+
+The runtime service account has the project custom role
+`moodGeminiPredictor` with only `aiplatform.endpoints.predict`. It uses its
+attached ADC for Vertex AI and Firestore. Keep the existing device secrets
+and Invoker IAM settings. The pet model and location are configured in the
+revision environment.
+
+For changes that touch device delivery, deploy a tagged, zero-traffic
+revision with a fresh `VERIFY_PAIR_PREFIX` to isolate the inbox and pet
+documents. Verify the original routes plus the authenticated pet endpoints.
+Deploy the verified image digest as a second zero-traffic revision, remove
+`VERIFY_PAIR_PREFIX`, and check health and authenticated reads before
+moving traffic. Keep the prior revision available for rollback.
+
+```powershell
+gcloud run services update-traffic mood-api --project=eecs-e4764-aiot --region=us-east1 `
+  --to-revisions=mood-api-00003-scw=100
+```
+
+The outbox is drained by a device or demo operator via authenticated
+`POST /pet/process`. The backend needs no always-running instance or
+separate worker service. The processor performs one event per request.
+[Device API](API.md) · [Measured evaluation](../evaluation/PHASE5B.md)
