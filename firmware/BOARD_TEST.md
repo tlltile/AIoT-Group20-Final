@@ -1,8 +1,9 @@
 # Physical test on COM3
 
 Use the ESP32 MicroPython v1.26.0 board with the existing SSD1306 driver.
-The cloud loop runs on an ESP32 worker thread; only the foreground loop touches
-the buttons, OLED, or NeoPixel. The demo template polls for one event every 10 seconds
+Heart and Mood delivery and pet work use separate ESP32 worker threads.
+Only the foreground loop touches the buttons, OLED, or NeoPixel.
+The demo template polls for one event every 10 seconds
 (10–3600 configurable). The eight-item FIFO, request IDs, and presented-but-unacknowledged
 event ID are held in RAM. Retries within the same run preserve them. A reset
 can lose queued sends or present a pending event again.
@@ -43,23 +44,156 @@ apartment Wi-Fi. Wrong-hostname rejection on the board, two physical ESP32s,
 the final 128×64 panel, vibration, and battery integration remain unverified.
 Peer Mood, queued sends, and ACK retry state last only for the current run.
 
-## Update the already-tested board
+## Phase 5C physical and cloud results
 
-From the repository root, run `Set-Location firmware` and `mpfshell`.
-Stop the old program with Ctrl+C if the REPL is already open. At the shell:
+One ESP32 with a 128×32 OLED ran as Device A, with a laptop as Device B.
+The firmware started and connected, and the ESP32 displayed pet responses.
+Heart and Mood interactions triggered real Gemini inference. The laptop
+retrieved the shared pet state and triggered processing using its device
+token. The shared state advanced across interactions, and the ESP32 received
+Device B's Busy Mood and acknowledged it automatically.
+
+| Pet revision | Interaction | Event ID | Source | API response lines | Happiness / Energy / Bond |
+|---:|---|---|---|---|---|
+| 2 | Heart | `sRyl2GlvXpFwjFeEm6AX` | generated | `Hello friends!` / `Mochi loves you` | 58 / 52 / 6 |
+| 3 | Device A Tired | `TZKCbBE6O4sgPvbBbIrO` | generated | `Rest well, A.` / `I am here.` | 58 / 48 / 7 |
+| 4 | Device B Busy | `pSN6SZSx64Xdx6E8kS9u` | generated | `Busy day ahead?` / `I am right here!` | 58 / 46 / 8 |
+
+Firestore confirmed the ESP32's ACK for the Busy event. Its send-to-ACK
+latency was **11.014 seconds**, a single observation. The response lines in
+the table are cloud evidence. Pet display was observed on the OLED, but exact
+matching of the latest generated lines against the OLED remains unconfirmed.
+
+Remaining checks include exact OLED text matching, the final 128×64 panel,
+two physical ESP32s, button responsiveness and notification priority while
+inference is pending, concurrent TLS memory use under repeated activity,
+Wi-Fi interruption and restart recovery, ACK timing across repeated trials,
+and wrong-hostname TLS rejection. Vibration remains inactive pending hardware
+verification. Battery operation also remains unverified.
+
+## Phase 5C update on COM3
+
+From the repository root, close other serial monitors and run:
+
+```powershell
+Set-Location .\firmware
+mpfshell
+```
+
+If the board is still running an app, use `open COM3` and `repl`, then press
+Ctrl+C and Ctrl+Q to stop it and return to mpfshell. Upload only these two files
+on the already-tested board:
 
 ```text
 open COM3
+put cloud_client.py
 put mood_keychain.py
 repl
 ```
 
+If COM3 is already open in mpfshell, start at the first `put` command.
+
 At the board REPL press Ctrl+D to clear any cached module and old worker. If an
-existing startup script launches an application, interrupt it with Ctrl+C. Run
-`import mood_keychain` and `mood_keychain.run(poll_seconds=10)`. This override
-works with the existing private config. For a persistent setting, set
-`POLL_SECONDS = 10` when preparing the next private config; choose 30–60
-for normal use. Running without the override honors the board's config.
+existing startup script launches an application, interrupt it with Ctrl+C.
+Start Phase 5C manually:
+
+```python
+import mood_keychain; mood_keychain.run(poll_seconds=10)
+```
+
+Keep the board's existing `config.py`, `cloud_root.der`, SSD1306 driver,
+`boot.py`, `main.py`, and hardware smoke scripts. The override applies to
+this run and uses the configured OLED height and Device A credentials.
+
+### One-board Phase 5C test
+
+In a separate PowerShell window, load the Device B token into memory. The
+commands below expect the Windows user who owns the existing DPAPI files.
+Run them on a private console and keep the bearer headers out of logs.
+
+```powershell
+$petApi = 'https://mood-api-249619932245.us-east1.run.app'
+$petTokenDir = Join-Path $env:LOCALAPPDATA 'EE4764\mood-api'
+function Get-PetDeviceHeaders($slot) {
+    $path = Join-Path $petTokenDir "mood-device-$slot-token.dpapi"
+    $secret = ConvertTo-SecureString ([IO.File]::ReadAllText($path))
+    @{ Authorization = 'Bearer ' + [Net.NetworkCredential]::new('', $secret).Password }
+}
+$petB = Get-PetDeviceHeaders b
+$before = Invoke-RestMethod "$petApi/pet" -Headers $petB
+```
+
+1. With the board Online, press A to cycle Mood, B to send a Heart, and C to
+   send the selected Mood. Press A while the pet is processing and confirm
+   that the selection changes immediately. On the 128×32 OLED, expect a
+   temporary pet card followed by Online, You and Peer. The 128×64 layout
+   reserves space for the latest pet reply below the main screen.
+2. On the laptop, confirm receipt of both outgoing events, then ACK only
+   the two test events. Wait for the pet version to advance and verify the
+   reply as shown below. With an idle backlog, the most recent send's event
+   ID should match the snapshot. The board may show only the newest response
+   when two sends are close together.
+
+   ```powershell
+   $inbox = (Invoke-RestMethod "$petApi/events?limit=20" -Headers $petB).events
+   $inbox | Select-Object event_id,type,mood,sender_id
+   $testId = Read-Host 'Event ID of the board Heart or Mood to acknowledge'
+   Invoke-RestMethod "$petApi/events/ack" -Method Post -Headers $petB -ContentType 'application/json' `
+       -Body (@{event_id=$testId} | ConvertTo-Json -Compress)
+   $latest = Invoke-RestMethod "$petApi/pet" -Headers $petB
+   $latest | ConvertTo-Json -Depth 4
+   ```
+
+3. Send a Mood from B and explicitly process queued pet work. Verify that the
+   board presents the incoming Mood with LED feedback and updates Peer. If an
+   inbox notice and pet reply overlap, the inbox notice and ACK must proceed
+   first. Repeat with a Heart using `type='heart'` and omitting the mood.
+   Use a fresh request ID per deliberate send. If `processed` is false and
+   the event ID is already visible in the snapshot, the board may have claimed it.
+
+   ```powershell
+   $fromB = Invoke-RestMethod "$petApi/events" -Method Post -Headers $petB -ContentType 'application/json' `
+       -Body (@{type='mood'; mood='Busy'; request_id=[guid]::NewGuid().ToString('N')} | ConvertTo-Json -Compress)
+   Invoke-RestMethod "$petApi/pet/process" -Method Post -Headers $petB -TimeoutSec 20
+   Invoke-RestMethod "$petApi/pet" -Headers $petB | ConvertTo-Json -Depth 4
+   ```
+
+4. Allow any concurrent processing to finish. Compare A and B reads and
+   check that revision and event ID changed from the starting snapshot.
+   A `source` of `generated` confirms Gemini supplied the lines. `rule`
+   can be an intermediate response. `fallback` confirms deterministic
+   handling and does not establish a live Gemini reply. Wait at least two
+   inbox polls to confirm the 32-pixel card does not reappear. For the
+   64-pixel panel, confirm the latest reply stays readable between notices.
+
+   ```powershell
+   $petA = Get-PetDeviceHeaders a
+   $a = Invoke-RestMethod "$petApi/pet" -Headers $petA
+   $b = Invoke-RestMethod "$petApi/pet" -Headers $petB
+   ($a | ConvertTo-Json -Depth 4 -Compress) -ceq ($b | ConvertTo-Json -Depth 4 -Compress)
+   $b | ConvertTo-Json -Depth 4
+   Remove-Variable petA,petB
+   ```
+
+5. If practical, interrupt Wi-Fi, queue a send, and reconnect. Verify it
+   arrives once and pet work resumes. To check restart recovery, submit a
+   new B event without processing it, then soft-reset and start the board.
+   Its startup recovery pass should claim the pending event. Avoid this
+   test while another device or laptop is actively draining the pair.
+
+The worker does one recovery drain on startup or after reconnect and wakes
+again after an accepted send, including a deduplicated retry. It processes at
+most three jobs per batch with a two-second pause between full batches. An
+empty response ends the drain. Failed processing gets up to three retries
+with 2, 5, and 15-second delays, then awaits another send or reconnect.
+Each processing request uses a 15-second socket timeout. The pet worker
+checks for snapshots at 10-second intervals in demo mode when idle and
+refreshes after a batch that claims work. A processing retry can claim a different job. The durable queue lives
+on the backend, while the device's display and send/ACK retry state are in RAM.
+A restart can show the existing pet response once and can lose unsent presses.
+On the 32-pixel display, a reply waits behind notifications and appears for
+up to four seconds of visible time. The latest reply can supersede an older
+one before it appears.
 
 For a future regression, confirm Online, You, and Peer: Unknown on startup. Queue
 a Heart and a Busy Mood from the laptop close together. Watch each notification

@@ -10,14 +10,94 @@ from cloud_client import ApiError, Client
 MOODS = ("Good", "Okay", "Tired", "Busy")
 COLORS = ((0, 25, 0), (0, 0, 25), (25, 18, 0), (18, 0, 25))
 NOTICE_MS = 4000
+PET_BATCH_SIZE = 3
+PET_BATCH_PAUSE_MS = 2000
+PET_RETRY_MS = (2000, 5000, 15000)
 
 
-def screen_lines(height, status, selected, peer, notice="", pet_text=""):
-    """Optional pet text uses the idle footer. Each row fits 16 characters."""
-    lines = (status, "You: " + selected, "Peer: " + peer, notice or pet_text)
+def screen_lines(height, status, selected, peer, notice="", pet=None):
+    """Each row occupies eight vertical pixels and fits 16 characters."""
+    lines = (status, "You: " + selected, "Peer: " + peer, notice)
+    if pet and not notice:
+        title = "Pet: " + pet["name"]
+        body = tuple(pet["lines"]) + ("",) * (2 - len(pet["lines"]))
+        if height == 32 and pet["lines"]:
+            lines = (status, title) + body
+        elif height == 64:
+            lines += (title,) + body
     if height == 64:
+        lines += ("",) * (7 - len(lines))
         lines += ("A:Next B:<3 C:Go",)
     return tuple(line[:16] for line in lines)
+
+
+class PetNotice:
+    """Show a distinct reply once on the 32-pixel display, pausing for notices."""
+    def __init__(self):
+        self.key = None
+        self.remaining = 0
+        self.visible_since = None
+
+    def select(self, pet, blocked, now):
+        if self.visible_since is not None:
+            self.remaining -= time.ticks_diff(now, self.visible_since)
+        self.visible_since = None
+        if not pet or not pet["lines"]:
+            return None
+        key = (pet["revision"], pet["lines"])
+        if key != self.key:
+            self.key = key
+            self.remaining = NOTICE_MS
+        if blocked or self.remaining <= 0:
+            return None
+        self.visible_since = now
+        return pet
+
+
+class PetWork:
+    """One pet worker owns its deadlines and its TLS client."""
+    def __init__(self, interval):
+        self.interval = interval
+        self.signal = None
+        self.pending = False
+        self.next_batch = None
+        self.next_read = None
+        self.failures = 0
+
+    def step(self, client, signal, active):
+        if self.signal != signal:
+            self.signal = signal
+            if not self.pending:
+                self.pending = True
+                self.next_batch = None
+                self.failures = 0
+        now = time.ticks_ms()
+        if self.pending and (self.next_batch is None or time.ticks_diff(now, self.next_batch) >= 0):
+            try:
+                for _ in range(PET_BATCH_SIZE):
+                    if not active():
+                        return None
+                    if not client.process_pet():
+                        self.pending = False
+                        break
+                    self.failures = 0
+                    self.next_read = None
+                self.next_batch = time.ticks_add(time.ticks_ms(), PET_BATCH_PAUSE_MS)
+            except Exception:
+                if self.failures == len(PET_RETRY_MS):
+                    self.pending = False
+                else:
+                    self.next_batch = time.ticks_add(time.ticks_ms(), PET_RETRY_MS[self.failures])
+                    self.failures += 1
+        now = time.ticks_ms()
+        if active() and (self.next_read is None or time.ticks_diff(now, self.next_read) >= 0):
+            try:
+                return client.get_pet()
+            except Exception:
+                return None
+            finally:
+                self.next_read = time.ticks_add(time.ticks_ms(), self.interval)
+        return None
 
 
 def event_color(event, elapsed):
@@ -38,6 +118,45 @@ class Link:
         self.presented = None
         self.status = "Connecting"
         self.running = True
+        self.pet_ready = False
+        self.pet_signal = 0
+        self.pet = None
+
+    def set_pet_ready(self, ready):
+        with self.lock:
+            if ready and not self.pet_ready:
+                self.pet_signal += 1  # Recover unclaimed work on startup or reconnect.
+            self.pet_ready = ready
+
+    def set_pet(self, snapshot):
+        with self.lock:
+            current = self.pet
+            if current and (snapshot["revision"] < current["revision"] or (
+                snapshot["revision"] == current["revision"]
+                and current["source"] in ("generated", "fallback") and snapshot["source"] == "rule"
+            )):
+                return
+            self.pet = snapshot
+
+    def pet_active(self):
+        with self.lock:
+            return self.running and self.pet_ready
+
+    def pet_worker(self, poll_seconds):
+        import config
+        try:
+            client = Client(config.DEVICE_TOKEN)
+        except Exception:
+            return
+        work = PetWork(max(10, min(3600, poll_seconds)) * 1000)
+        while self.running:
+            with self.lock:
+                ready, signal = self.pet_ready, self.pet_signal
+            if ready:
+                snapshot = work.step(client, signal, self.pet_active)
+                if snapshot is not None:
+                    self.set_pet(snapshot)
+            time.sleep_ms(200)
 
     def enqueue(self, mood=None):
         with self.lock:
@@ -66,6 +185,7 @@ class Link:
                 raise ValueError("Unexpected send reply")
             with self.lock:
                 self.outbox.pop(0)
+                self.pet_signal += 1
             self.status = "Online"
         if poll_due and self.incoming is None:
             events = client.request("/events?limit=1")["events"]
@@ -96,6 +216,7 @@ class Link:
         while self.running:
             try:
                 if not wlan.isconnected():
+                    self.set_pet_ready(False)
                     self.status = "Joining Wi-Fi"
                     # A boot script or ESP-IDF auto-reconnect may already be joining.
                     if wlan.status() != network.STAT_CONNECTING and not wlan.isconnected():
@@ -117,6 +238,7 @@ class Link:
                 if self.exchange(client, due):
                     next_poll = time.ticks_add(time.ticks_ms(), interval)
                     self.status = "Online"
+                self.set_pet_ready(True)
                 delay = 2
                 time.sleep_ms(150)
                 continue
@@ -155,7 +277,12 @@ def run(poll_seconds=None):
     changed = [time.ticks_ms()] * 3
     link = Link()
     _thread.stack_size(16 * 1024)
-    _thread.start_new_thread(link.worker, (config.POLL_SECONDS if poll_seconds is None else poll_seconds,))
+    interval = config.POLL_SECONDS if poll_seconds is None else poll_seconds
+    _thread.start_new_thread(link.worker, (interval,))
+    try:
+        _thread.start_new_thread(link.pet_worker, (interval,))
+    except (OSError, MemoryError):
+        print("Pet worker unavailable")
     index = 0
     notice = ""
     until = time.ticks_ms()
@@ -163,6 +290,7 @@ def run(poll_seconds=None):
     showing = None
     started = until
     previous = None
+    pet_notice = PetNotice()
     try:
         while True:
             now = time.ticks_ms()
@@ -201,11 +329,15 @@ def run(poll_seconds=None):
                     with link.lock:
                         link.presented = showing["event_id"]
                     showing = None
-            lines = screen_lines(height, link.status, MOODS[index], peer, footer)
+            with link.lock:
+                pet = link.pet
+            if height == 32:
+                pet = pet_notice.select(pet, bool(footer), now)
+            lines = screen_lines(height, link.status, MOODS[index], peer, footer, pet)
             if lines != previous:
                 oled.fill(0)
                 for i, line in enumerate(lines):
-                    oled.text(line, 0, i * (8 if height == 32 else 14))
+                    oled.text(line, 0, i * 8)
                 oled.show()
                 previous = lines
             if pixel[0] != color:

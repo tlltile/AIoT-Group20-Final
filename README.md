@@ -232,6 +232,12 @@ operation remain pending. [Event IDs and COM3 procedure](firmware/BOARD_TEST.md)
 processor, and authenticated pet reads. [Pet design and firmware handoff](backend/PET_AI.md)
 · [Live evaluation](evaluation/PHASE5B.md)
 
+**Phase 5C core physical checks passed** on one ESP32 with a 128×32 OLED
+and a laptop as Device B. The board displayed pet responses, both Heart and
+Mood interactions triggered Gemini, and Device B's Busy Mood was automatically
+acknowledged in 11.014 seconds. Exact OLED text matching, the 128×64 panel,
+and two-board verification remain open. [Physical and cloud results](firmware/BOARD_TEST.md#phase-5c-physical-and-cloud-results)
+
 ---
 
 **Group 20 — Columbia University, Fall 2026**
