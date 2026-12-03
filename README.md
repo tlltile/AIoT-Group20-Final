@@ -36,7 +36,7 @@ ESP32 Device A                 ESP32 Device B
        +---------- Wi-Fi -------------+
                       |
                 HTTPS Backend
-              (Cloud Run target)
+                 (Cloud Run)
                       |
              +--------+--------+
              |                 |
@@ -55,7 +55,7 @@ The planned design connects both devices to a shared cloud backend. The Phase 1 
 |---|---|
 | Microcontroller | ESP32 |
 | Firmware | MicroPython |
-| Display | SSD1306 OLED (128×32) |
+| Display | Tested prototype: SSD1306 OLED, 128×32. Final hardware specification: 128×64 OLED, pending device integration. |
 | Input | Physical Buttons |
 | Feedback | NeoPixel RGB LED, Vibration Motor |
 | Connectivity | Wi-Fi / HTTPS |
@@ -87,7 +87,6 @@ The planned design connects both devices to a shared cloud backend. The Phase 1 
 
 ### Pending
 
-- [ ] Cloud Run deployment
 - [ ] ESP32-to-Cloud event transmission
 - [ ] Two-device communication and acknowledgment
 - [ ] Gemini API integration
@@ -207,11 +206,15 @@ Team members can develop on separate feature branches and merge tested changes t
 
 ## Current Status
 
-**Phases 1 and 2 accepted. Cloud Run deployment and physical ESP32 integration are pending.**
+**Phase 3 complete.** The Linux backend serves HTTPS in `us-east1`. Isolated
+Cloud Run requests verified Heart and Mood delivery through Firestore, request
+replay, recipient isolation, and acknowledgment. The Invoker IAM check is enabled
+with `roles/run.invoker` for `allUsers`; Flask authenticates event requests.
+[Service URL](https://mood-api-249619932245.us-east1.run.app)
 
 Local Mood/Heart interactions, OLED feedback, NeoPixel feedback, Wi-Fi, and HTTPS connectivity have been verified on a development ESP32.
 
-Cloud API integration, Gemini functionality, and communication between two physical devices have not yet been completed.
+Physical ESP32-to-API integration, two-device communication, and Gemini remain pending.
 
 ---
 

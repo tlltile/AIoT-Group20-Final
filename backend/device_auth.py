@@ -6,8 +6,9 @@ from hmac import compare_digest
 def configured_pair(tokens=None):
     """Snapshot exactly two device credentials. Invalid configuration disables access."""
     if tokens is None:
-        tokens = {device: os.getenv(variable) for device, variable in
-                  (("device_A", "DEVICE_A_TOKEN"), ("device_B", "DEVICE_B_TOKEN"))}
+        # A verification revision can isolate its writes from the demo devices.
+        prefix = os.getenv("VERIFY_PAIR_PREFIX", "device")
+        tokens = {f"{prefix}_{slot}": os.getenv(f"DEVICE_{slot}_TOKEN") for slot in ("A", "B")}
     if len(tokens) != 2:
         return ()
     devices = tuple(tokens.items())

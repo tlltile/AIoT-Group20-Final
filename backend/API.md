@@ -1,5 +1,9 @@
 # Device API
 
+The deployed base URL is [mood-api in us-east1](https://mood-api-249619932245.us-east1.run.app).
+Cloud Run checks invocation IAM and grants `roles/run.invoker` to `allUsers`.
+Flask checks the device bearer token on each event route.
+
 Run from the repository root with the project virtual environment. Set
 `DEVICE_A_TOKEN` and `DEVICE_B_TOKEN` privately before starting the process.
 Generate each independently from at least 32 random bytes (for example using
@@ -80,6 +84,9 @@ clients, and real Firestore:
 7. API creation timestamps matched the stored values in UTC JSON format.
 
 The run created seven test documents, updated those records four times, and
-deleted none. Arbitrary contention, interrupted commits, broader network failures,
-and deployed HTTPS transport remain unverified. Cloud Run deployment and
-physical ESP32 integration, including duplicate presentation prevention, are pending.
+deleted none. Phase 3 verified HTTPS health, both device credentials, isolated
+Heart and Good Mood writes, replay and conflict responses, ordered and bounded
+retrieval, cross-device rejection, and repeated acknowledgment. The test inbox
+was empty afterward. The final demo revision serves the fixed pairing.
+Arbitrary contention, interrupted commits, broader network failures, and physical
+ESP32 integration (including duplicate presentation prevention) remain unverified.

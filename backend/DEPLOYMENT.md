@@ -1,67 +1,48 @@
-# Proposed Cloud Run deployment
+﻿# Cloud Run deployment
 
-Phase 3A prepares the existing two-device API for Linux. All settings and commands
-below are for a future approved deployment. Run commands from the repository root.
-Source deployment builds the root Dockerfile in Cloud Build and stores its image
-in Artifact Registry. Gunicorn loads `backend.app:create_app()` in one worker with
-four threads. Cloud Run terminates HTTPS and forwards HTTP to the container on
-`PORT` (default 8080). [Cloud Run source deployment](https://docs.cloud.google.com/run/docs/deploying-source-code)
+Project `eecs-e4764-aiot` hosts `mood-api` and its default Firestore database in
+`us-east1`. Revision `mood-api-00003-scw` served 100% of traffic at Phase 3
+verification. [Deployed service](https://mood-api-249619932245.us-east1.run.app)
 
-## Prepare the project
+Cloud Build used the root Dockerfile and the dedicated `mood-api-build` account.
+Artifact Registry stores the Linux image in `cloud-run-source-deploy`.
+Gunicorn runs one worker and four threads, listening on the Cloud Run port
+(default 8080). Request-based CPU allocation, 0–2 instances, 1 vCPU, 512 MiB,
+concurrency 4, and a 60-second timeout are configured. Track Firestore polling,
+builds, image storage, logs and secrets alongside compute costs.
 
-1. Use project `eecs-e4764-aiot` and its existing `(default)` Firestore database.
-   Choose a supported Cloud Run region near the database after confirming its
-   location. Keep builds and the image repository in the selected region where possible.
-2. Confirm billing and the Cloud Run, Cloud Build, Artifact Registry, Firestore,
-   and Secret Manager APIs. An administrator needs Service Usage Admin or equivalent
-   permissions to enable missing APIs. Source deployment may create the regional
-   `cloud-run-source-deploy` repository on first use.
-3. Attach a dedicated runtime service account, proposed name `mood-api-runtime`.
-   Grant `roles/datastore.user` for application reads and transactional writes,
-   scoped to the target database where possible. The Firestore client obtains ADC
-   from the attached identity. Leave `GOOGLE_APPLICATION_CREDENTIALS` unset.
-4. Create two Secret Manager secrets, proposed names `mood-device-a-token` and
-   `mood-device-b-token`. Provision independent high-entropy URL-safe values
-   following [the device API contract](API.md). Grant the runtime identity
-   `roles/secretmanager.secretAccessor` on each secret individually. Bind numeric
-   secret versions to `DEVICE_A_TOKEN` and `DEVICE_B_TOKEN` at runtime. Rotate by
-   deploying a revision referencing the new versions. Keep values out of build
-   arguments, uploaded files and shell history.
-5. For source deployment, grant the deployer `roles/run.sourceDeveloper` and
-   `roles/serviceusage.serviceUsageConsumer` on the project and
-   `roles/iam.serviceAccountUser` on the runtime identity. Grant the actual
-   Cloud Build service account `roles/run.builder` on the project. Have an
-   authorized administrator approve public invocation and ensure organization
-   policy permits it. [Source deployment permissions](https://docs.cloud.google.com/run/docs/deploying-source-code)
+## Identity and updates
 
-## Deploy after approval
+The runtime account `mood-api-runtime` uses attached credentials for Firestore.
+Its Datastore User grant is scoped to the default database. It can access the
+two device secrets through individual Secret Accessor grants. The build account
+uses Cloud Run Builder. Keep token values and service-account keys outside the
+build context. For future source deployments inspect `gcloud meta list-files-for-upload`
+from the repository root and confirm the secret versions.
 
-Inspect the upload manifest with `gcloud meta list-files-for-upload`. Expect
-only the Dockerfile, .dockerignore, backend requirements, and three runtime
-Python modules. Both ignore files use allowlists.
-
-The example assumes secret version 1 exists for both devices. Replace the region
-placeholder and verify the service account and secret versions first.
+The organization requires the Invoker IAM check. The service grants
+`roles/run.invoker` to `allUsers` so an ESP32 can connect over public HTTPS.
+Flask authenticates the device on each event endpoint. The demo pairing uses
+`device_A` and `device_B` with `VERIFY_PAIR_PREFIX` unset.
 
 ```powershell
-gcloud run deploy mood-api --project=eecs-e4764-aiot --region=REGION --source=. `
+gcloud run deploy mood-api --project=eecs-e4764-aiot --region=us-east1 --source=. `
   --service-account=mood-api-runtime@eecs-e4764-aiot.iam.gserviceaccount.com `
-  --set-secrets=DEVICE_A_TOKEN=mood-device-a-token:1,DEVICE_B_TOKEN=mood-device-b-token:1 `
-  --ingress=all --no-invoker-iam-check --port=8080 `
+  --build-service-account=projects/eecs-e4764-aiot/serviceAccounts/mood-api-build@eecs-e4764-aiot.iam.gserviceaccount.com `
+  --set-secrets="DEVICE_A_TOKEN=mood-device-a-token:1,DEVICE_B_TOKEN=mood-device-b-token:1" `
+  --ingress=all --invoker-iam-check --allow-unauthenticated --port=8080 `
   --min=0 --max=2 --cpu=1 --memory=512Mi --timeout=60s --concurrency=4 --cpu-throttling
 ```
 
-Public HTTPS lets an ESP32 reach the service without a Google identity token.
-Every event request still requires the device bearer token. The app validates
-the token and derives both device identities from its fixed pairing. Only the
-health route is public. [Public invocation](https://docs.cloud.google.com/run/docs/authenticating/public)
+## Deployed verification
 
-Scale-to-zero and request-based CPU allocation reduce idle compute charges.
-The two-instance setting limits scaling but does not cap the total bill. Monitor
-Firestore operations, build and image storage, logging, and Secret Manager usage.
-Configure a project budget alert for the course demo.
+A tagged revision reused the built image with a unique server-side
+`VERIFY_PAIR_PREFIX` and zero normal traffic. HTTPS calls created one Heart and
+one Good Mood. Matching retries returned the original IDs, conflicting retries
+returned 409, and the paired recipient retrieved and acknowledged both. The
+sender received 404 on acknowledgment, repeated acknowledgments succeeded,
+and the final isolated inbox was empty. Existing demo records received no writes.
 
-After deployment, use the service HTTPS URL to verify that `GET /health`
-returns 200 and `GET /events` without a bearer token returns 401. Neither check
-requires a Firestore operation. Deployed transport and physical device integration
-still require verification.
+The verification tag was removed. Final HTTPS checks confirmed public health,
+401 for an unauthenticated inbox, and successful reads with both demo tokens.
+The remaining integration step is to call the API from the physical ESP32s.
