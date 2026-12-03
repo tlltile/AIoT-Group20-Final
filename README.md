@@ -85,9 +85,10 @@ The planned design connects both devices to a shared cloud backend. The Phase 1 
 - [x] Phase 2 functional verification complete. All 27 offline tests and seven controlled live verification groups passed.
 - [x] Device authentication and recipient isolation passed the documented checks. Concurrent Heart sends and a fresh-process replay returned one event ID. Replaying an older Mood preserved the latest Mood and its timestamp. See [API contracts and verification](backend/API.md).
 
+- [x] Prototype ESP32-to-cloud event transmission with a laptop peer
+
 ### Pending
 
-- [ ] ESP32-to-Cloud event transmission
 - [ ] Two-device communication and acknowledgment
 - [ ] Gemini API integration
 - [ ] Shared AI Companion and memory logic
@@ -214,7 +215,18 @@ with `roles/run.invoker` for `allUsers`; Flask authenticates event requests.
 
 Local Mood/Heart interactions, OLED feedback, NeoPixel feedback, Wi-Fi, and HTTPS connectivity have been verified on a development ESP32.
 
-Physical ESP32-to-API integration, two-device communication, and Gemini remain pending.
+**Phase 4 core physical regression passed** on one ESP32 with the 128×32 OLED
+and a laptop as Device B. The board sent Heart and Good Mood events, retained
+the peer Mood when local selection changed, and automatically acknowledged an
+incoming Heart (longer red indication) and Busy Mood (purple LED and correct OLED
+text). At 10-second polling, measured Heart/Mood send-to-ACK times were
+7.255/7.460 s, compared with 24.040/25.263 s at 30-second polling.
+
+Three distinct red pulses were not observed. Exact notice duration, button
+response during a notice, Wi-Fi interruption recovery, and wrong-hostname TLS
+rejection still need physical verification. Peer Mood and retry state are
+RAM-based. Two-board integration, the final 128×64 panel, vibration, and battery
+operation remain pending. [Event IDs and COM3 procedure](firmware/BOARD_TEST.md)
 
 ---
 
