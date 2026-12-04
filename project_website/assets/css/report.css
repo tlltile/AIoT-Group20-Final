@@ -15,6 +15,7 @@
 #main .pending ul { margin-bottom: 0; }
 #main .video { border: 1px dashed #adc9d9; background: #172f47; color: #f2f7fb; max-width: 34rem; text-align: center; margin: 1.5rem auto; padding: 1.4rem; }
 #main .video strong { color: inherit; }
+#main pre { overflow-x: auto; text-align: left; padding: .7rem; font-size: .9375rem; line-height: 1.5; background: #e8eff5; color: #20354a; }
 #main .table-wrap { overflow-x: auto; margin: 1.15rem 0; }
 #main table { text-align: left; margin: 0; font-size: 1rem; line-height: 1.4; }
 #main caption { text-align: left; font-weight: 600; padding: .35rem .55rem; color: #20354a; }

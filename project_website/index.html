@@ -17,12 +17,10 @@
 	</head>
 	<body>
 
-		<!-- Header -->
 			<div id="header">
 
 				<div class="top">
 
-					<!-- Logo -->
 						<div id="logo">
 							<h1 id="title">LDR Mood Tracker</h1>
 							<p>Columbia University <br>
@@ -32,21 +30,8 @@
 							</p>
 						</div>
 
-					<!-- Nav -->
 						<nav id="nav">
-							<!--
 
-								Prologue's nav expects links in one of two formats:
-
-								1. Hash link (scrolls to a different section within the page)
-
-								   <li><a href="#foobar" id="foobar-link" class="icon fa-whatever-icon-you-want skel-layers-ignoreHref"><span class="label">Foobar</span></a></li>
-
-								2. Standard link (sends the user to another page/site)
-
-								   <li><a href="http://foobar.tld" id="foobar-link" class="icon fa-whatever-icon-you-want"><span class="label">Foobar</span></a></li>
-
-							-->
 							<ul>
 								<li><a href="#top" id="top-link" class="skel-layers-ignoreHref"><span class="icon fa-home">Abstract</span></a></li>
 								<li><a href="#motivation" id="motivation-link" class="skel-layers-ignoreHref"><span class="icon fa-th">Motivation</span></a></li>
@@ -62,23 +47,20 @@
 
 			</div>
 
-		<!-- Main -->
 			<div id="main">
 
-				<!-- Intro -->
 					<section id="top" class="one dark cover">
 						<div class="container">
 <header><h2 class="alt">LDR Mood Tracker</h2>
 <p>Low-Effort Emotional Connection Keychain</p></header>
 <h3>Abstract</h3>
-<p class="abstract">LDR Mood Tracker is a wearable design for sending a Heart or sharing a mood with a button press. The system pairs two ESP32 keychains over an authenticated Cloud Run API, uses Firestore for delivery and shared state, and gives both users a virtual pet named Mochi. Deterministic rules update the pet, and Gemini can generate short replies for the OLED. This report documents the implementation and the evaluation planned after final assembly and two-device integration.</p>
-<aside class="pending video"><strong>Final video pending</strong><br>Three-minute YouTube demonstration to be embedded after production.</aside>
+<p class="abstract">LDR Mood Tracker is a wearable design for sending a Heart or sharing a mood with a button press. The proposed system pairs two ESP32 keychains through an authenticated Cloud Run API, uses Firestore for delivery and shared state, and gives both users a virtual pet named Mochi. Deterministic rules update the pet, and Gemini can generate short replies for the OLED. This report documents the implementation and the evaluation planned after final assembly and two-device integration.</p>
+<aside class="pending video">[Project video]</aside>
 <footer><a href="#motivation" class="button scrolly">Motivation</a></footer>
 
 						</div>
 					</section>
 
-				<!-- Portfolio -->
 					<section id="motivation" class="two">
 						<div class="container">
 <header><h2>Motivation</h2></header>
@@ -92,63 +74,53 @@
 <li>Evaluate integration, delivery, AI behavior, and power use on the assembled pair.</li>
 </ul>
 
-
-
 						</div>
 					</section>
-
 
 					<section id="system" class="three">
 						<div class="container">
 <header><h2>System</h2></header>
 <h3>Architecture</h3>
 <p>The target design pairs two ESP32 keychains running MicroPython. Buttons provide input, an SSD1306 OLED and NeoPixel provide visual feedback, and the final hardware plan includes vibration. Each device independently connects over Wi-Fi to the same Flask REST API on Cloud Run. Firestore persists events, request receipts, the pet work queue, and shared pet state. The backend calls Gemini through Vertex AI using its runtime identity. Devices read the same pet snapshot through the API.</p>
-<figure><a href="images/architecture.svg"><img src="images/architecture.svg" alt="Both ESP32 clients exchange HTTPS requests with Cloud Run, which uses Firestore for state and Vertex AI for Gemini inference."></a><figcaption>The intended two-device architecture. The development setup uses a laptop as the second API client.</figcaption></figure>
+<figure><a href="images/architecture.svg"><img src="images/architecture.svg" alt="Both ESP32 clients exchange HTTPS requests with Cloud Run, which uses Firestore for state and Vertex AI for Gemini inference."></a><figcaption>The intended two-device architecture. The laboratory prototype uses a laptop as the second API client.</figcaption></figure>
 <h3>Technical Components</h3>
-<h4>Hardware interaction and firmware</h4>
-<p>Button A cycles Good, Okay, Tired, and Busy. B queues a Heart, and C queues the selected Mood. The main display keeps You and Peer separate. Incoming Hearts use red LED feedback and Moods use a mood-specific color. The foreground loop owns the buttons and displays. Separate delivery and pet workers keep network waits out of the foreground and allow incoming notices to take priority over pet replies. The eight-item send queue and retry state are volatile, so a reset can lose queued sends or allow an unacknowledged event to reappear.</p>
-<h4>Networking, authentication, and delivery</h4>
-<p>Recipient polling provides a simple request-response design for an intermittently connected device. Demo firmware polls every 10 seconds and requests one pending event at a time. Shorter polling can reduce time spent waiting for the next inbox request and increases request frequency. The firmware loads a DER trust anchor, requires TLS certificate verification, and supplies the configured server hostname to the TLS context. Flask maps each device’s bearer token to a fixed sender and peer. Firestore and model permissions stay on the backend.</p>
+<h4>Embedded Firmware Design</h4>
+<p>Button A cycles Good, Okay, Tired, and Busy. B queues a Heart, and C queues the selected Mood. The main display keeps You and Peer separate. Incoming Hearts use red LED feedback and Moods use a mood-specific color. The foreground loop handles button input and display updates. Separate workers handle event delivery and pet requests, keeping network operations outside the foreground loop and allowing incoming notices to take priority over pet replies. The eight-item send queue and retry state are volatile, so a reset can lose queued sends or allow an unacknowledged event to reappear.</p>
+<h4>Cloud Backend and Event Delivery</h4>
+<p>Recipient polling provides a simple request-response design for an intermittently connected device. The prototype requests one pending event per poll at a 10-second interval. Shorter polling can reduce time spent waiting for the next inbox request and increases request frequency. The firmware loads a DER trust anchor, requires TLS certificate verification, and supplies the configured server hostname to the TLS context. Flask maps each device’s bearer token to a fixed sender and peer. Firestore and model permissions stay on the backend.</p>
 <p>Devices use <code>POST /events</code> to send, <code>GET /events</code> to poll, and <code>POST /events/ack</code> to acknowledge. They use <code>GET /pet</code> to read the shared snapshot and <code>POST /pet/process</code> to request processing of a queued event.</p>
-<p>A fresh send creates the pending event, deduplication receipt, and pet outbox job in one transaction. A Mood also updates the sender’s latest Mood. Firmware reuses the request ID for a retry. A matching replay returns the original event ID and a payload conflict returns HTTP 409. The inbox is recipient-scoped and sorted by server creation time and document ID. After presenting the notice, the recipient acknowledges it. Repeated ACKs preserve the first server timestamp. This timestamp records firmware acknowledgment following presentation. A human may see the alert later.</p>
+<p>Each new send creates the pending event, a deduplication receipt, and a queued pet update in one Firestore transaction. A Mood also updates the sender’s latest Mood. Firmware reuses the request ID for a retry. A matching replay returns the original event ID and a payload conflict returns HTTP 409. The API restricts inbox access to the authenticated recipient and orders events by server creation time and document ID. After presenting the notice, the recipient acknowledges it. Repeated ACKs preserve the first server timestamp. The timestamp measures device acknowledgment after presentation. Human response time is outside the scope of this measurement.</p>
 <figure><a href="images/event-lifecycle.svg"><img src="images/event-lifecycle.svg" alt="Sender posts an event, Firestore stores it as pending, and recipient polls, presents and acknowledges it."></a><figcaption>Heart and Mood share the same delivery lifecycle. The Mood payload also carries an explicit check-in.</figcaption></figure>
-<h4>Shared pet state and Gemini</h4>
+<h4>Shared AI Companion</h4>
 <p>Mochi starts at happiness 50, energy 50, and bond 0. Heart adds 4, 1, and 3 to those values respectively. Mood updates depend on the selected check-in, and every Mood adds one bond point. All values are clamped to 0–100 and describe the fictional pet.</p>
 <p>A separate authenticated request claims the oldest pending pet job for the pair. A Firestore transaction records a receipt, removes the job, advances the revision, and stores a usable rule response immediately. The Gemini prompt includes the current event, stable participant aliases, their latest explicit moods, the post-event pet state, and up to six previous events. This bounded history limits prompt size and omits older interactions. The prompt asks Gemini to use only the supplied facts and avoid inferring users’ emotions.</p>
 <p>The model returns JSON with a lines array. Validation requires one or two printable ASCII lines of at most 16 characters each. A valid reply is labeled <code>generated</code>. A timeout, other model error, or invalid text yields deterministic wording labeled <code>fallback</code>. A second transaction applies the result only at the matching revision, protecting newer replies from late results. If a worker stops after claiming work, the stored rule response stays readable and the receipt prevents a second model call for that event. Delivery and ACKs run independently of inference, and pet reads never trigger it.</p>
-<figure><a href="images/pet-processing.svg"><img src="images/pet-processing.svg" alt="A transactional claim commits rule text and state before Gemini generates a candidate, then validation and a revision check determine the saved reply."></a><figcaption>Deterministic rules own state. Gemini supplies optional wording from the current context and bounded history.</figcaption></figure>
-<h3>Prototype and intended hardware</h3>
-<p>The development setup uses one ESP32 with a 128×32 OLED, three button inputs, and a NeoPixel, with a laptop acting as the API peer. On the smaller display, the firmware uses a temporary pet card. The intended portable design pairs two ESP32s with external buttons, 128×64 OLEDs, visual and vibration feedback, and battery power. Final assembly and full two-device testing are pending.</p>
-<aside class="pending"><strong>Final hardware specifications and wiring pending</strong><br>Add the confirmed bill of materials, pin assignments, wiring diagram, enclosure details, vibration driver, and battery and charging specifications after integration.</aside>
-<aside class="pending"><strong>Assembled device photographs pending</strong><br>Add labeled photographs of both assembled keychains, their controls, and the internal assembly.</aside>
+<figure><a href="images/pet-processing.svg"><img src="images/pet-processing.svg" alt="A transactional claim commits rule text and state before Gemini generates a candidate, then validation and a revision check determine the saved reply."></a><figcaption>Deterministic rules update the shared state. Gemini generates display text from the current context and bounded interaction history.</figcaption></figure>
+<h3>Prototype and System Integration</h3>
+<p>The laboratory prototype uses one ESP32 with a 128×32 OLED, three button inputs, and a NeoPixel, with a laptop acting as the API peer. On the smaller display, the firmware uses a temporary pet card. The intended portable design pairs two ESP32s with external buttons, 128×64 OLEDs, visual and vibration feedback, and battery power. Final assembly and full two-device testing are pending.</p>
+<aside class="pending">[Final hardware specifications and wiring]</aside>
+<aside class="pending">[Final prototype photographs]</aside>
 
 						</div>
 					</section>
-
 
 					<section id="results" class="two">
 						<div class="container">
 <header><h2>Results</h2></header>
 <p>Final evaluation is planned after assembly and integration of both devices.</p>
-<h3>Proposed Evaluation Methodology</h3>
-<h4>Two-device integration and communication</h4>
-<p>Send Heart and Mood events in both directions on the assembled pair. Check the recipient’s display and feedback, the retained peer Mood, the event ID, and the server acknowledgment. Repeat across polling settings and report the trial count, polling interval, and distribution of server-recorded send-to-ACK times. Use the stored event creation and acknowledgment timestamps so the measurement includes the polling wait and recipient notice.</p>
-<h4>Gemini and human ratings</h4>
-<p>Compare deterministic rules, Gemini with current context, and Gemini with current context plus bounded history on the same scenarios. Track raw model validity separately from the final display-compatible response rate, and record fallback frequency and processing latency. In separate fault scenarios, check the output when the model is unavailable or returns invalid text. Use shuffled, blinded human ratings for context relevance and memory consistency, with two independent raters where feasible.</p>
-<h4>Reliability, power, and vibration</h4>
-<p>Exercise Wi-Fi loss, reconnect and restart, and repeated send or ACK attempts. Record recovery, duplicate presentation, and unexpected behavior during overlapping device activity. Measure current during idle polling and interaction and record battery runtime under a documented workload. Check vibration on each device during the intended incoming alerts.</p>
-<h3>Results to complete</h3>
-<aside class="pending"><strong>Final results pending</strong><ul>
-<li>Two-device end-to-end testing and communication latency.</li>
-<li>Gemini evaluation and human-rated AI response quality.</li>
-<li>Reliability and recovery.</li>
-<li>Battery runtime and power consumption.</li>
-<li>Vibration motor testing.</li>
-</ul></aside>
-<h3>Discussion and Final Limitations</h3>
-<aside class="pending"><strong>Discussion pending</strong><br>Interpret the measured trade-offs, describe observed failure modes, and state the limits of the evidence after final testing.</aside>
-<h3>Final Conclusion</h3>
-<aside class="pending"><strong>Conclusion pending</strong><br>Summarize the final implementation and which project objectives the integrated evaluation supports.</aside>
+<h3>Proposed Experimental Methodology</h3>
+<h4>Two-Device Integration and Communication</h4>
+<p>The integration protocol exercises Heart and Mood delivery in both directions on the assembled pair. Each trial records the recipient’s display and feedback, the retained peer Mood, the event identifier, and the server acknowledgment. Repeated trials across polling settings will report the sample size, polling interval, and distribution of send-to-acknowledgment times. This interval is calculated from the server-recorded creation and acknowledgment timestamps and includes the wait for polling and completion of the recipient notice.</p>
+<h4>AI Response Evaluation</h4>
+<p>The evaluation compares deterministic rules with two Gemini conditions on identical scenarios. Both Gemini conditions receive the current context, and one also receives bounded interaction history. Measures include raw model-output validity, final display compatibility, fallback frequency, and processing latency. Separate fault scenarios cover model unavailability and invalid output. The protocol uses randomized, blinded human ratings for context relevance and memory consistency, with two independent raters where feasible.</p>
+<h4>Reliability, Power, and Vibration Testing</h4>
+<p>Reliability trials cover Wi-Fi interruption, reconnection, restart, and repeated send and acknowledgment requests. Measures include recovery behavior, duplicate presentation, and failures during overlapping device activity. Power evaluation records current during idle polling and interaction, along with battery runtime under a documented workload. Vibration testing verifies alert behavior on both devices.</p>
+<h3>System Evaluation</h3>
+<aside class="pending">[Experimental results for two-device integration, communication latency, AI responses, human ratings, reliability, power, and vibration]</aside>
+<h3>Discussion and Limitations</h3>
+<aside class="pending">[Discussion and limitations]</aside>
+<h3>Conclusion</h3>
+<aside class="pending">[Final conclusion]</aside>
 
 						</div>
 					</section>
@@ -156,12 +128,18 @@
 					<section id="references" class="three">
 						<div class="container">
 <header><h2>References</h2></header>
-<h3>Project evidence and reproduction</h3>
+<h3>Source Code and Reproducibility</h3>
+<p>The <a href="https://github.com/tlltile/AIoT-Group20-Final">project repository</a> contains the Flask API, Firestore persistence, and shared companion logic in <code>backend/</code>, the ESP32 MicroPython implementation in <code>firmware/</code>, automated checks in <code>tests/</code>, and evaluation artifacts in <code>evaluation/</code>.</p>
 <ul>
-<li>Group 20, <em>AIoT Final Project</em>, accepted software baseline <code>9c2d899</code>. See <code>backend/API.md</code> for the REST contract, <code>backend/DEPLOYMENT.md</code> for cloud setup, and <code>firmware/BOARD_TEST.md</code> for the board procedure and observations.</li>
-<li>Group 20, <em>Phase 5B evaluation</em>. See <code>evaluation/PHASE5B.md</code>, <code>evaluation/phase5b-live.jsonl</code>, <code>backend/pet_eval.py</code>, and <code>backend/PET_AI.md</code> for the data, runner, and rating rubric.</li>
-<li>From the repository root with the project’s Python dependencies installed, run <code>python -B -m unittest discover -s tests</code> for offline regression or <code>python -B -m backend.pet_eval</code> for the offline scenario runner.</li>
+<li>The <a href="https://github.com/tlltile/AIoT-Group20-Final/blob/TL/backend/API.md">REST API specification</a> describes authentication, endpoints, and event semantics. The <a href="https://github.com/tlltile/AIoT-Group20-Final/blob/TL/backend/DEPLOYMENT.md">cloud deployment documentation</a> covers service configuration and runtime permissions.</li>
+<li>The <a href="https://github.com/tlltile/AIoT-Group20-Final/blob/TL/firmware/BOARD_TEST.md">hardware testing procedures and laboratory observations</a> document the prototype configuration and physical verification steps.</li>
+<li>The <a href="https://github.com/tlltile/AIoT-Group20-Final/blob/TL/backend/PET_AI.md">shared companion design and rating rubric</a> accompanies the <a href="https://github.com/tlltile/AIoT-Group20-Final/blob/TL/backend/pet_eval.py">scenario evaluation runner</a>, <a href="https://github.com/tlltile/AIoT-Group20-Final/blob/TL/evaluation/phase5b-live.jsonl">preliminary scenario dataset</a>, and <a href="https://github.com/tlltile/AIoT-Group20-Final/blob/TL/evaluation/phase5b-blinded.csv">blinded rating worksheet</a>.</li>
 </ul>
+<h4>Offline Reproduction</h4>
+<p>From the repository root, the following commands install the declared Python dependencies, run the automated test suite, and execute the offline scenario evaluation. The default evaluation uses deterministic rules and simulated model responses. It does not require cloud credentials or invoke Gemini.</p>
+<pre><code>python -m pip install -r backend/requirements.txt -r backend/requirements-pet.txt
+python -B -m unittest discover -s tests
+python -B -m backend.pet_eval</code></pre>
 <h3>Official documentation</h3>
 <ul>
 <li><a href="https://docs.cloud.google.com/run/docs/overview/what-is-cloud-run">What is Cloud Run</a>, Google Cloud.</li>
@@ -175,22 +153,20 @@
 						</div>
 					</section>
 
-
-				<!-- About Me -->
 					<section id="team" class="two">
 						<div class="container">
 <header><h2>Our Team</h2></header>
 <p>Group 20 · Columbia University · EECS E4764 · Fall 2026</p>
-<aside class="pending"><strong>Team details pending</strong><br>Add the confirmed roster, approved photos, and each member’s reviewed contribution statement.</aside>
+<aside class="pending">[Team members and contributions]</aside>
+<p>AI-assisted writing tools were used to draft and edit this report.</p>
 
 						</div>
 					</section>
 
-				<!-- Contact -->
 					<section id="contact" class="four">
 						<div class="container">
 <header><h2>Contact</h2></header>
-<aside class="pending"><strong>Team contact pending</strong><br>Add the approved project contact name and email.</aside>
+<aside class="pending">[Contact information]</aside>
 <p>Columbia University <a href="https://www.ee.columbia.edu/">Department of Electrical Engineering</a><br>
 Instructor <a href="https://www.engineering.columbia.edu/faculty-staff/directory/xiaofan-fred-jiang">Professor Xiaofan (Fred) Jiang</a></p>
 
@@ -199,17 +175,14 @@ Instructor <a href="https://www.engineering.columbia.edu/faculty-staff/directory
 
 			</div>
 
-		<!-- Footer -->
 			<div id="footer">
 
-				<!-- Copyright -->
 					<ul class="copyright">
 						<li>&copy; Group 20 · Columbia EECS E4764</li><li>Design: <a href="https://html5up.net">HTML5 UP</a></li>
 					</ul>
 
 			</div>
 
-		<!-- Scripts -->
 			<script src="assets/js/jquery.min.js"></script>
 			<script src="assets/js/jquery.scrolly.min.js"></script>
 			<script src="assets/js/jquery.scrollzer.min.js"></script>
