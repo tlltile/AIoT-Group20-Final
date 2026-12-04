@@ -1,243 +1,77 @@
-# AIoT Final Project — Group 20
+# LDR Mood Tracker
 
-**Columbia University | EECS E4764 — Artificial Intelligence of Things | Fall 2026**
+**Low-Effort Emotional Connection Keychain**
 
-## Project Overview
+Columbia University · EECS E4764 — Artificial Intelligence of Things · Group 20 · Fall 2026
 
-**LDR Mood Tracker — Low-Effort Emotional Connection Keychain**
+## Overview and objectives
 
-*Small Device. Small Interactions. Meaningful Connections.*
+LDR Mood Tracker is a wearable system for exchanging brief check-ins across distance. The intended pair of keychains lets users send a Heart or choose and send one of four explicit moods: Good, Okay, Tired, or Busy. An OLED and a NeoPixel provide incoming feedback, and both participants share a virtual pet named Mochi.
 
-This project aims to develop two portable ESP32-based keychain devices that help people stay emotionally connected through simple, low-effort interactions.
+The design reduces the interaction required to send a check-in, delivers it to the intended peer, and provides visible feedback and device acknowledgment. The companion adds a shared activity through predictable state transitions and short context-aware replies. Mood labels are selected by users. The system does not infer their emotional state.
 
-Designed for long-distance couples, families, and friends, the devices allow users to voluntarily share their moods, send Heart/Poke interactions, and receive simple feedback without relying on traditional messaging apps.
+## System architecture
 
-The system combines **Embedded Systems, IoT Networking, Google Cloud, Firestore, and Generative AI**.
+![System architecture showing two ESP32 clients, a Cloud Run API, Firestore, and Gemini through Vertex AI](project_website/images/architecture.svg)
 
-## Planned Features
+Each ESP32 uses Wi-Fi and authenticated HTTPS to access a Flask REST API on Cloud Run. The API derives sender and peer identities from the device bearer credential. Firestore stores events, deduplication receipts, queued companion updates, and shared pet state. A recipient polls for pending messages, presents feedback, and acknowledges the event. Retries reuse the same request identifier, and repeated acknowledgments preserve the first server timestamp. See the [REST API contract](backend/API.md).
 
-- **Mood Sharing:** Share Good, Okay, Tired, or Busy.
-- **Heart / Poke:** Send a simple interaction to the paired device.
-- **OLED Display:** Display moods, messages, and interaction feedback.
-- **RGB LED:** Provide visual feedback for moods and Heart events.
-- **Vibration Motor:** Provide haptic feedback for incoming interactions.
-- **Weather Sharing:** Share weather information for a user-selected city.
-- **Daily Check-in:** Send a simple "I'm Okay" status.
-- **Space Mode:** Temporarily disable sharing through cloud-enforced privacy settings.
-- **Shared AI Companion:** Generate short, personalized responses using Gemini based on voluntarily shared information and limited interaction history.
+The firmware separates event delivery and companion requests from the foreground interface. Button A cycles the selected mood, B sends a Heart, and C sends the selected Mood. The sample configuration polls every 10 seconds. The firmware bounds the configured interval to 10–3,600 seconds and fetches one pending event per inbox poll.
 
-The AI companion is not intended to infer users' emotions automatically or send messages without user confirmation.
+The companion advances happiness, energy, and bond by deterministic rules. Gemini supplies optional wording from the current event, explicit moods, updated pet state, and up to six preceding interactions. Replies are limited to one or two printable ASCII lines of up to 16 characters. Invalid responses and service failures yield rule-based fallback text. Companion processing runs separately from event delivery and acknowledgment. See the [companion design and evaluation protocol](backend/PET_AI.md).
 
-## System Architecture
+## Components and validation status
 
-```text
-ESP32 Device A                 ESP32 Device B
-       |                              |
-       +---------- Wi-Fi -------------+
-                      |
-                HTTPS Backend
-                 (Cloud Run)
-                      |
-             +--------+--------+
-             |                 |
-          Firestore       Gemini API
-             |                 |
-       Events / States    AI Companion
-       Device Pairing     Pet Responses
-       Interaction Data   Personalization
-```
+| Component | Implementation and validation |
+| --- | --- |
+| Embedded interface | ESP32 and MicroPython v1.26.0, three active-low inputs, SSD1306 OLED, and NeoPixel. Laboratory validation used a 128×32 panel. The firmware also supports a 128×64 layout, pending physical validation with the final panel. |
+| Cloud communication | Flask and Gunicorn on Cloud Run, Firestore persistence, a fixed device pairing, and device bearer authentication over TLS. Preliminary checks covered delivery, request replay, and acknowledgment with one ESP32 and a laptop peer. |
+| Shared companion | Deterministic state updates and optional Gemini inference through Vertex AI. Preliminary cloud and one-board observations are recorded separately from final system evaluation. |
+| Final hardware | Two assembled keychains with external buttons, 128×64 OLEDs, battery power, and vibration are planned. Vibration has no active firmware path. Final assembly, battery and vibration measurements, and full two-device testing remain pending. |
 
-The planned design connects both devices to a shared cloud backend. The Phase 1 service stores interaction events in Firestore. Shared companion state and Gemini responses are planned.
+The [prototype validation record](firmware/BOARD_TEST.md) and [preliminary AI evaluation](evaluation/PHASE5B.md) describe the recorded setup, measurements, and limits of the evidence. Final results, discussion, and conclusions remain pending.
 
-## Technology Stack
+## Repository structure
 
-| Component | Technology |
-|---|---|
-| Microcontroller | ESP32 |
-| Firmware | MicroPython |
-| Display | Tested prototype: SSD1306 OLED, 128×32. Final hardware specification: 128×64 OLED, pending device integration. |
-| Input | Physical Buttons |
-| Feedback | NeoPixel RGB LED, Vibration Motor |
-| Connectivity | Wi-Fi / HTTPS |
-| Cloud Backend | Python, Google Cloud |
-| Database | Google Firestore |
-| AI / LLM | Google Gemini API |
-| Collaboration | GitHub |
+| Directory | Contents |
+| --- | --- |
+| [backend/](backend/) | REST API, Firestore integration, companion logic, model adapter, and [cloud deployment guide](backend/DEPLOYMENT.md) |
+| [firmware/](firmware/) | MicroPython application, HTTPS client, configuration template, trust anchor, and [board setup and validation procedures](firmware/BOARD_TEST.md) |
+| [tests/](tests/) | Offline backend and firmware tests |
+| [evaluation/](evaluation/) | Preliminary evaluation report, raw scenario outputs, blinded worksheet, method key, and archived figures |
+| [project_website/](project_website/) | Academic report and design diagrams |
+| [docs/](docs/) | [Preliminary video storyboard](docs/VIDEO_SCRIPT.md) |
 
-## Development Progress
+## Installation and offline reproduction
 
-### Completed / Verified
-
-- [x] ESP32 MicroPython environment and USB serial connection
-- [x] OLED initialization and display testing
-- [x] Button input testing
-- [x] Local Mood Selection (Good / Okay / Tired / Busy)
-- [x] Local Heart interaction
-- [x] NeoPixel RGB feedback for Mood and Heart
-- [x] ESP32 Wi-Fi connectivity
-- [x] HTTPS GET request testing
-- [x] GCP project and education credits verified
-- [x] Firestore database created
-- [x] Firestore `events` collection and test document created manually
-- [x] Prior live ADC read and Heart write/read verified by the project team
-- [x] Firestore Event Service functional verification complete. All 15 offline tests and 12 live integration checks passed.
-- [x] Pending-event composite index created and verified with the live query.
-- [x] Phase 2 functional verification complete. All 27 offline tests and seven controlled live verification groups passed.
-- [x] Device authentication and recipient isolation passed the documented checks. Concurrent Heart sends and a fresh-process replay returned one event ID. Replaying an older Mood preserved the latest Mood and its timestamp. See [API contracts and verification](backend/API.md).
-
-- [x] Prototype ESP32-to-cloud event transmission with a laptop peer
-
-### Pending
-
-- [ ] Two-device communication and acknowledgment
-- [ ] Gemini API integration
-- [ ] Shared AI Companion and memory logic
-- [ ] Weather Sharing and Daily Check-in
-- [ ] Cloud-enforced Space Mode
-- [ ] Vibration motor driver and testing
-- [ ] Battery and power optimization
-- [ ] Final hardware integration and enclosure
-
-## Repository Structure
-
-```text
-AIoT-Group20-Final/
-├── firmware/        # ESP32 MicroPython firmware
-├── backend/         # GCP backend and Firestore integration
-├── ai/              # Gemini and shared AI companion
-├── hardware/        # Wiring diagrams and enclosure design
-├── docs/            # API documentation and architecture
-└── tests/           # Software and integration tests
-```
-
-*The repository structure is planned and will be populated as development progresses.*
-
-## Firestore event service
-
-The Phase 1 functions below use the `events` collection. The client initializes on first use with ADC.
-
-| Function | Result |
-|---|---|
-| `create_heart_event(sender_id, recipient_id)` | Creates a pending Heart and returns its generated document ID. |
-| `create_mood_event(sender_id, recipient_id, mood)` | Same lifecycle, with one of Good, Okay, Tired, Busy (case-sensitive). |
-| `get_event(event_id)` | Event dictionary including its document ID, or `None` if missing. |
-| `get_pending_events(recipient_id, limit=20)` | Oldest pending events for this recipient, up to an integer limit of 1–100. Equal timestamps sort by ascending document ID. |
-| `acknowledge_event(event_id, recipient_id)` | Transactionally returns `True` on first acknowledgment and `False` on repeat, preserving the first timestamp. Raises `KeyError` for missing events, `PermissionError` for a recipient mismatch, and `ValueError` for an unsupported transition. |
-
-ID validation rejects empty strings, whitespace, nonprintable characters, slashes,
-reserved Firestore IDs, and IDs exceeding 1,500 UTF-8 bytes. Creation rejects
-self-directed events. Invalid arguments raise `ValueError`. The caller currently
-supplies the recipient identity. The Flask API derives it from device authentication.
-
-New events contain `event_id`, `type` (heart or mood), `sender_id`, `recipient_id`,
-`status` (pending), and `created_at` (server timestamp). Mood events also carry
-`mood`. Acknowledgment sets `status` to acknowledged and adds `acknowledged_at`
-as a server timestamp. Direct reads use the document key as the returned event ID.
-
-Firestore ordering by `created_at` excludes documents missing that field, including
-`test_heart_001`. Direct lookup still returns those documents without synthesizing
-a timestamp. No migration is required for direct reads. The verified pending query
-uses a collection-scope composite index on `events` with `recipient_id ASC`,
-`status ASC`, and `created_at ASC`, with the default final `__name__ ASC` ordering.
-
-### Offline tests
-
-From the repository root in PowerShell, using the existing virtual environment:
+Python 3.12 matches the backend container. From the repository root, create a virtual environment and install the pinned dependencies. The commands below use PowerShell.
 
 ```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt -r backend/requirements-pet.txt
 .\.venv\Scripts\python.exe -B -m unittest discover -s tests -v
+.\.venv\Scripts\python.exe -B -m backend.pet_demo
+.\.venv\Scripts\python.exe -B -m backend.pet_eval
 ```
 
-Tests inject a mock client and exercise the transaction callback offline. They
-check query construction and model expected results on fixtures. Separate live
-checks verified server timestamps, ordered retrieval, recipient isolation, and
-repeat acknowledgment. The two-client deduplication test used the existing
-Firestore indexes. Broader contention and network-failure scenarios remain untested.
+The offline tests and evaluation use local test doubles and require no cloud credentials. The [AI evaluation protocol](backend/PET_AI.md#evaluation-protocol) explains the scenario conditions, output measures, and human-rating rubric.
 
-### Future live integration tests
+### Backend setup
 
-Run only after separate approval with ADC configured for `eecs-e4764-aiot`.
-The first command only reads the existing legacy document.
+Set separate `DEVICE_A_TOKEN` and `DEVICE_B_TOKEN` values privately as described in the [authentication specification](backend/API.md). Start the local Flask process from the repository root.
 
 ```powershell
-.\.venv\Scripts\python.exe -B -m backend.test_firestore
+.\.venv\Scripts\python.exe -B -m flask --app backend.app:create_app run
 ```
 
-The following PowerShell command creates two new test documents and acknowledges
-only those documents. It uses a fresh recipient each run and leaves both records
-in Firestore. The pending-query index must be ready.
+The health route requires no database access. The event and pet routes use Firestore through Application Default Credentials (ADC) and the project identifier configured in the Firestore client. The local Flask process does not redirect those routes to a local database. The [deployment guide](backend/DEPLOYMENT.md) documents the Firestore index, runtime permissions, and cloud configuration. The [model configuration](backend/PET_AI.md#model-configuration) describes the Gemini backend, location, and model identifier. With `PET_GEMINI_BACKEND` unset, the application uses deterministic responses.
 
-```powershell
-@'
-from uuid import uuid4
-from backend import firestore_service as s
+### Firmware setup
 
-r = "integration-" + uuid4().hex
-h = s.create_heart_event("integration-sender", r)
-m = s.create_mood_event("integration-sender", r, "Good")
-rows = s.get_pending_events(r)
-assert {e["event_id"] for e in rows} == {h, m}
-assert all(e["created_at"] is not None for e in rows)
-for key in (h, m):
-    assert s.acknowledge_event(key, r)
-    first = s.get_event(key)["acknowledged_at"]
-    assert first is not None and not s.acknowledge_event(key, r)
-    assert s.get_event(key)["acknowledged_at"] == first
-assert s.get_pending_events(r) == []
-print("Live lifecycle passed")
-'@ | .\.venv\Scripts\python.exe -B -
-```
+Use the MicroPython and SSD1306 driver configuration documented in the [board setup guide](firmware/BOARD_TEST.md#first-time-upload). Create an ignored `firmware/config.py` from the [configuration template](firmware/config_example.py), enter Wi-Fi settings and the credential for the assigned device privately, and select the OLED height. The guide documents GPIO assignments, serial upload, TLS prerequisites, and physical checks. The firmware client uses the course Cloud Run hostname configured in its source.
 
-## Team Collaboration
+## Report, references, and acknowledgments
 
-Development is divided into three main workstreams:
+The [project report](project_website/index.html) includes the technical design and proposed experimental methodology. See the [local preview instructions](project_website/PREVIEW.md) to serve the report without publishing it.
 
-1. **Hardware & Firmware:** ESP32 peripherals, MicroPython, device assembly, and hardware testing.
-2. **Cloud & Networking:** GCP deployment, REST APIs, Firestore, and device synchronization.
-3. **AI & Application Logic:** Gemini integration, shared virtual pet behavior, and personalized responses.
-
-Team members can develop on separate feature branches and merge tested changes through pull requests.
-
-## Security
-
-- Do not commit Wi-Fi passwords, API keys, service account credentials, or device secrets.
-- Use local configuration files or environment variables for sensitive settings.
-- Devices should communicate through authenticated backend APIs rather than accessing Firestore directly with privileged credentials.
-- User-controlled sharing preferences must be enforced by the backend.
-
-## Current Status
-
-**Phase 3 complete.** The Linux backend serves HTTPS in `us-east1`. Isolated
-Cloud Run requests verified Heart and Mood delivery through Firestore, request
-replay, recipient isolation, and acknowledgment. The Invoker IAM check is enabled
-with `roles/run.invoker` for `allUsers`; Flask authenticates event requests.
-[Service URL](https://mood-api-249619932245.us-east1.run.app)
-
-Local Mood/Heart interactions, OLED feedback, NeoPixel feedback, Wi-Fi, and HTTPS connectivity have been verified on a development ESP32.
-
-**Phase 4 core physical regression passed** on one ESP32 with the 128×32 OLED
-and a laptop as Device B. The board sent Heart and Good Mood events, retained
-the peer Mood when local selection changed, and automatically acknowledged an
-incoming Heart (longer red indication) and Busy Mood (purple LED and correct OLED
-text). At 10-second polling, measured Heart/Mood send-to-ACK times were
-7.255/7.460 s, compared with 24.040/25.263 s at 30-second polling.
-
-Three distinct red pulses were not observed. Exact notice duration, button
-response during a notice, Wi-Fi interruption recovery, and wrong-hostname TLS
-rejection still need physical verification. Peer Mood and retry state are
-RAM-based. Two-board integration, the final 128×64 panel, vibration, and battery
-operation remain pending. [Event IDs and COM3 procedure](firmware/BOARD_TEST.md)
-
-**Phase 5B** adds a shared pet backed by Firestore, a separate authenticated
-processor, and authenticated pet reads. [Pet design and firmware handoff](backend/PET_AI.md)
-· [Live evaluation](evaluation/PHASE5B.md)
-
-**Phase 5C core physical checks passed** on one ESP32 with a 128×32 OLED
-and a laptop as Device B. The board displayed pet responses, both Heart and
-Mood interactions triggered Gemini, and Device B's Busy Mood was automatically
-acknowledged in 11.014 seconds. Exact OLED text matching, the 128×64 panel,
-and two-board verification remain open. [Physical and cloud results](firmware/BOARD_TEST.md#phase-5c-physical-and-cloud-results)
-
----
-
-**Group 20 — Columbia University, Fall 2026**
+Technical references are collected in the [report bibliography](project_website/index.html#references). The report uses the course-provided template based on [Prologue by HTML5 UP](https://html5up.net/prologue). AI-assisted tools were used to draft and revise project documentation. Gemini is also used by the implemented companion as described in the design documentation.

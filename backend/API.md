@@ -2,14 +2,14 @@
 
 The deployed base URL is [mood-api in us-east1](https://mood-api-249619932245.us-east1.run.app).
 Cloud Run checks invocation IAM and grants `roles/run.invoker` to `allUsers`.
-Flask checks the device bearer token on each event route.
+Flask checks the device bearer token on each event and companion route.
 
 Run from the repository root with the project virtual environment. Set
 `DEVICE_A_TOKEN` and `DEVICE_B_TOKEN` privately before starting the process.
 Generate each independently from at least 32 random bytes (for example using
 Python's `secrets.token_urlsafe(32)`). The API checks the URL-safe alphabet,
 43–128 character length, and uniqueness. Randomness depends on provisioning.
-The two-device course demo uses the fixed identities `device_A` and `device_B`.
+The course prototype uses the fixed identities `device_A` and `device_B`.
 The application factory also accepts a server-supplied mapping for isolated
 tests. HTTP clients cannot select the mapping or their peer. Restart after changing
 tokens. Missing or invalid settings disable protected routes for both devices.
@@ -42,7 +42,7 @@ of at most 16 characters. Pet reads use `Cache-Control: no-store` and never
 invoke inference. While an inference request is in progress, a read can
 return its committed rule response before the same revision gains final lines.
 
-After a successful send, a device or demo operator can issue a separate
+After a successful send, a device or authenticated test client can issue a separate
 `POST /pet/process` to consume the oldest queued event for the pair. Repeat
 to drain a backlog. Use a request timeout longer than the Gemini transport
 timeout plus Firestore overhead. A retry may process the next event. Render
@@ -70,7 +70,7 @@ hex digest of UTF-8 sender ID, a NUL separator, and the request ID. Its fields
 are `event_id` and `payload` (type, paired recipient, and mood when applicable).
 Retain receipts for the desired replay lifetime. Reads use document keys.
 
-A fresh send creates the receipt and a Phase 1-compatible event together.
+A new send creates the receipt, the event, and a companion outbox record in the same transaction when the Firestore adapter is in use.
 For a Mood it also sets `latest_moods/{sender_id}` with `mood`, `event_id`,
 and a server-generated `updated_at`. Latest means the most recently committed
 new Mood send. Replays compare the normalized payload and perform no writes.
@@ -79,15 +79,14 @@ precondition protect it, and the SDK handles retryable transaction contention.
 Each transaction attempt uses the same candidate event reference.
 
 Internal consumers may call `get_latest_mood(device_id)` for a dictionary or
-`None` before the first API Mood. Phase 1 low-level creation functions retain
-their original behavior. Old events are readable without migration. The new
+`None` before the first API Mood. The low-level event creation functions bypass the REST deduplication path. Existing events are readable without migration. The new
 collections use direct document access and require no additional composite
-index. Polling uses the verified Phase 1 index.
+index. The recipient query uses a collection-scope index on recipient ID, status, and creation time, with document ID as the final sort key. See the [deployment guide](DEPLOYMENT.md#firestore-index).
 
-## Verification
+## Preliminary API Validation
 
 From the root run `.\.venv\Scripts\python.exe -B -m unittest discover -s tests -v`.
-Phase 2 functional verification is complete. All 27 offline tests passed,
+Initial event-service validation recorded 15 passing offline tests and 12 passing live integration checks. A subsequent API validation run passed 27 offline tests,
 including authentication, fail-closed configuration, and input validation.
 Seven live verification groups passed using isolated identities, Flask test
 clients, and real Firestore:
@@ -102,9 +101,38 @@ clients, and real Firestore:
 7. API creation timestamps matched the stored values in UTC JSON format.
 
 The run created seven test documents, updated those records four times, and
-deleted none. Phase 3 verified HTTPS health, both device credentials, isolated
+deleted none. Subsequent deployed API checks verified HTTPS health, both device credentials, isolated
 Heart and Good Mood writes, replay and conflict responses, ordered and bounded
 retrieval, cross-device rejection, and repeated acknowledgment. The test inbox
-was empty afterward. The final demo revision serves the fixed pairing.
-Arbitrary contention, interrupted commits, broader network failures, and physical
-ESP32 integration (including duplicate presentation prevention) remain unverified.
+was empty afterward. The course service uses a fixed pairing. Broader contention, interrupted commits, network failures, and final two-device integration remain open. See the [one-board prototype observations](../firmware/BOARD_TEST.md).
+
+## Live Firestore Reproduction
+
+These commands require authorized ADC for the Firestore project configured in the client. The first command reads an existing legacy test fixture. The lifecycle command writes records and is intended for an isolated validation environment.
+
+```powershell
+.\.venv\Scripts\python.exe -B -m backend.test_firestore
+```
+
+The lifecycle check creates and acknowledges two events under a unique test recipient. The records persist in Firestore, and the pending-query index must be available.
+
+```powershell
+@'
+from uuid import uuid4
+from backend import firestore_service as s
+
+r = "integration-" + uuid4().hex
+h = s.create_heart_event("integration-sender", r)
+m = s.create_mood_event("integration-sender", r, "Good")
+rows = s.get_pending_events(r)
+assert {e["event_id"] for e in rows} == {h, m}
+assert all(e["created_at"] is not None for e in rows)
+for key in (h, m):
+    assert s.acknowledge_event(key, r)
+    first = s.get_event(key)["acknowledged_at"]
+    assert first is not None and not s.acknowledge_event(key, r)
+    assert s.get_event(key)["acknowledged_at"] == first
+assert s.get_pending_events(r) == []
+print("Live lifecycle passed")
+'@ | .\.venv\Scripts\python.exe -B -
+```

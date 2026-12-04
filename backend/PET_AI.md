@@ -1,6 +1,6 @@
-# Shared pet
+# Shared AI Companion
 
-Mochi is a provisional name. Set `PetService(..., name="Pip")` to try another.
+Mochi is the default companion name. The application reads an optional `PET_NAME` from its environment.
 The backend starts the pet at happiness 50, energy 50 and bond 0. Each accepted
 interaction applies one change, clamped to 0–100. The values describe the
 fictional pet. Mood context comes from explicit check-ins by the paired users.
@@ -17,12 +17,12 @@ The prompt contains the current event, each device's latest explicit mood
 (including null for unknown), the post-event pet state and up to six prior
 events. Stable device aliases let Gemini track which user did what. The model
 receives no request IDs, device tokens, sensor data or free-form user preferences.
-Preference capture is deferred. The prompt asks Gemini to stay within the
+The prompt asks Gemini to stay within the
 provided facts and avoid diagnosis or emotional inference. Validation enforces
 the JSON shape and one or two printable ASCII lines of at most 16 characters
 each. Reviewers assess claims and tone using the rubric below.
 
-## Offline demo and tests
+## Offline Reproduction
 
 From the repository root, using the project's Python environment:
 
@@ -32,36 +32,30 @@ python -B -m backend.pet_demo
 python -B -m backend.pet_eval
 ```
 
-The demo feeds A's Tired check-in and then B's Heart into the pet. The mock
+The local demonstration feeds A's Tired check-in and then B's Heart into the pet. The mock
 receives A=Tired and B=unknown, pet state (54, 47, 4), and one prior Mood.
-It returns `Heart received` / `Rest together`. The demo also replays the Heart
+It returns `Heart received` / `Rest together`. The demonstration also replays the Heart
 and prints the rule-only response to a subsequent Busy check-in.
 
-## Integration with the existing backend
+## Event Processing and Persistence
 
 Translate a persisted event to `Interaction(event_id, sender_id, type, mood)`
 and call `PetService.process(interaction)` from an event consumer. It returns a
 validated response with its source and failure reason, or `None` for a duplicate.
 Use the accepted server event ID and authenticated sender from Firestore. Consume
 in accepted order per pair so latest moods and history follow the same order
-as delivery. A new consumer can start at an explicit cutover and seed moods from
-the latest explicit check-ins at that boundary.
+as delivery.
 
 The send transaction creates an outbox record for each fresh event. A device
-or demo operator calls the separate authenticated `POST /pet/process` endpoint
+or authenticated test client calls the separate authenticated `POST /pet/process` endpoint
 to process one queued event. Pending work survives a missed processing call,
-and delivery and acknowledgments continue independently. There is no
-automatic drainer in this phase. For Phase 5C, schedule the processing call
-after successful sends on the device's separate cloud work path, retry or
-drain on recovery, and read `GET /pet` to render the latest lines. Ordinary
-inbox polls and pet reads never perform inference. See [the API](API.md).
+and delivery and acknowledgments continue independently. The firmware schedules processing after successful sends and drains pending work on startup or reconnect. It reads `GET /pet` for the latest display text. Ordinary inbox polls and pet reads never perform inference. See [the API](API.md).
 
 The Firestore adapter implements the `PetStore` interface under
 `shared_pets/{pair hash}`:
 
 - The pair document stores revision, state, both last explicit moods, up to six
-  ordered interaction summaries, and last response lines. It may later store
-  bounded, explicitly set preferences.
+  ordered interaction summaries, and last response lines.
 - A separate receipt document per accepted event ID stores the claimed revision.
   Claim reads the outbox record and pair document, then creates the receipt,
   deletes the job and updates the pair atomically. Claim returns the previous
@@ -99,7 +93,7 @@ and whether exact replay was ignored. Report counts and rates per arm, plus
 median and 95th-percentile latency for live normal scenarios. Count all SDK
 attempts including failed ones. Report injected faults separately, since their
 elapsed times measure local control flow. Offline model responses are fixed
-substitutes for testing plumbing. They do not estimate Gemini quality or latency.
+substitutes for testing the local processing path. They do not estimate Gemini quality or latency.
 
 For human ratings, independently shuffle and blind the method labels. Show
 raters the scenario history (last six for the memory score), current event
@@ -119,18 +113,16 @@ include `return-heart`, `same-sender-hearts`, `repeated-mood`, and the
 mood transitions. Evaluate live responses and fallbacks as delivered and
 report the generated-only subset separately.
 
-See the [Phase 5B results](../evaluation/PHASE5B.md) for actual latency, usage
+See the [preliminary scenario evaluation](../evaluation/PHASE5B.md) for actual latency, usage
 and failure rates.
 
-## Gemini access
+## Model Configuration
 
-Phase 5B uses Vertex AI with Application Default Credentials (ADC). Billing was
-enabled and `aiplatform.googleapis.com` was enabled for `eecs-e4764-aiot`.
-The existing Cloud Run runtime identity received the project custom role
+The reference deployment uses Vertex AI with Application Default Credentials (ADC), billing, and the enabled Vertex AI API. The Cloud Run runtime identity has the project custom role
 `moodGeminiPredictor` with only `aiplatform.endpoints.predict`.
 [Google Cloud setup](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/start)
 
-Use the GA `gemini-3.5-flash-lite` model at the `global` endpoint initially.
+The recorded evaluation used `gemini-3.5-flash-lite` at the `global` endpoint.
 Model location is independent of the Cloud Run region. Configure the model
 explicitly so updates are deliberate and the evaluation records the model ID.
 [Google Cloud model card](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/gemini/3-5-flash-lite)
