@@ -90,4 +90,4 @@ gcloud run services update-traffic mood-api --project=eecs-e4764-aiot --region=u
 The outbox is drained by a device or authenticated test client via authenticated
 `POST /pet/process`. The backend needs no always-running instance or
 separate worker service. The processor performs one event per request.
-[Device API](API.md) · [Measured evaluation](../evaluation/PHASE5B.md)
+[Device API](API.md) · [Measured evaluation](../evaluation/AI_EVALUATION.md)

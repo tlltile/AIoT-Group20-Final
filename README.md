@@ -29,7 +29,7 @@ The companion advances happiness, energy, and bond by deterministic rules. Gemin
 | Shared companion | Deterministic state updates and optional Gemini inference through Vertex AI. Preliminary cloud and one-board observations are recorded separately from final system evaluation. |
 | Final hardware | Two assembled keychains with external buttons, 128×64 OLEDs, battery power, and vibration are planned. Vibration has no active firmware path. Final assembly, battery and vibration measurements, and full two-device testing remain pending. |
 
-The [prototype validation record](firmware/BOARD_TEST.md) and [preliminary AI evaluation](evaluation/PHASE5B.md) describe the recorded setup, measurements, and limits of the evidence. Final results, discussion, and conclusions remain pending.
+The [prototype validation record](firmware/BOARD_TEST.md) and [preliminary AI evaluation](evaluation/AI_EVALUATION.md) describe the recorded setup, measurements, and limits of the evidence. Final results, discussion, and conclusions remain pending.
 
 ## Repository structure
 

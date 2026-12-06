@@ -113,7 +113,7 @@ include `return-heart`, `same-sender-hearts`, `repeated-mood`, and the
 mood transitions. Evaluate live responses and fallbacks as delivered and
 report the generated-only subset separately.
 
-See the [preliminary scenario evaluation](../evaluation/PHASE5B.md) for actual latency, usage
+See the [preliminary scenario evaluation](../evaluation/AI_EVALUATION.md) for actual latency, usage
 and failure rates.
 
 ## Model Configuration

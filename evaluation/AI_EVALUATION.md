@@ -30,7 +30,7 @@ For the return-Heart case, Gemini without history said `Hello friends!` /
 Neither response explicitly acknowledges the earlier Heart. These examples
 and the objective metrics do not establish a response-quality improvement.
 
-[Raw JSON Lines](phase5b-live.jsonl) preserves text, dispositions, token counts
-and timing. The human-rating protocol uses the [blinded worksheet](phase5b-blinded.csv)
+[Raw JSON Lines](ai_eval_live.jsonl) preserves text, dispositions, token counts
+and timing. The human-rating protocol uses the [blinded worksheet](ai_eval_blinded.csv)
 and the [rating rubric](../backend/PET_AI.md#evaluation-protocol). The analyst
-retains the [method key](phase5b-rating-key.csv) until scoring is complete. No human scores were collected.
+retains the [method key](ai_eval_rating_key.csv) until scoring is complete. No human scores were collected.
