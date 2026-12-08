@@ -8,7 +8,7 @@ Columbia University · EECS E4764 — Artificial Intelligence of Things · Group
 
 LDR Mood Tracker is a wearable system for exchanging brief check-ins across distance. The intended pair of keychains lets users send a Heart or choose and send one of four explicit moods: Good, Okay, Tired, or Busy. An OLED and a NeoPixel provide incoming feedback, and both participants share a virtual pet named Mochi.
 
-The design reduces the interaction required to send a check-in, delivers it to the intended peer, and provides visible feedback and device acknowledgment. The companion adds a shared activity through predictable state transitions and short context-aware replies. Mood labels are selected by users. The system does not infer their emotional state.
+The design reduces the interaction required to send a check-in, delivers it to the intended peer, and provides visible feedback and device acknowledgment. Users provide explicit mood inputs via device buttons, and the companion combines deterministic state transitions with an LLM (Gemini) to interpret interaction context and emotional cues and generate short context-aware replies.
 
 ## System architecture
 
@@ -18,7 +18,7 @@ Each ESP32 uses Wi-Fi and authenticated HTTPS to access a Flask REST API on Clou
 
 The firmware separates event delivery and companion requests from the foreground interface. Button A cycles the selected mood, B sends a Heart, and C sends the selected Mood. The sample configuration polls every 10 seconds. The firmware bounds the configured interval to 10–3,600 seconds and fetches one pending event per inbox poll.
 
-The companion advances happiness, energy, and bond by deterministic rules. Gemini supplies optional wording from the current event, explicit moods, updated pet state, and up to six preceding interactions. Replies are limited to one or two printable ASCII lines of up to 16 characters. Invalid responses and service failures yield rule-based fallback text. Companion processing runs separately from event delivery and acknowledgment. See the [companion design and evaluation protocol](backend/PET_AI.md).
+The companion advances happiness, energy, and bond by deterministic rules, while Gemini evaluates the current event, explicit mood signals, updated pet state, and up to six preceding interactions to generate emotionally appropriate responses. Replies are limited to one or two printable ASCII lines of up to 16 characters. Invalid responses and service failures yield rule-based fallback text. Companion processing runs separately from event delivery and acknowledgment. See the [companion design and evaluation protocol](backend/PET_AI.md).
 
 ## Components and validation status
 
@@ -74,4 +74,4 @@ Use the MicroPython and SSD1306 driver configuration documented in the [board se
 
 The [project report](project_website/index.html) includes the technical design and proposed experimental methodology. See the [local preview instructions](project_website/PREVIEW.md) to serve the report without publishing it.
 
-Technical references are collected in the [report bibliography](project_website/index.html#references). The report uses the course-provided template based on [Prologue by HTML5 UP](https://html5up.net/prologue). AI-assisted tools were used to draft and revise project documentation. Gemini is also used by the implemented companion as described in the design documentation.
+Technical references are collected in the [report bibliography](project_website/index.html#references). The report uses the course-provided template based on [Prologue by HTML5 UP](https://html5up.net/prologue). The companion system relies on Gemini through Vertex AI for contextual mood interpretation and response generation, as detailed in the design documentation.
