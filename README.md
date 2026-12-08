@@ -18,7 +18,7 @@ Each ESP32 uses Wi-Fi and authenticated HTTPS to access a Flask REST API on Clou
 
 The firmware separates event delivery and companion requests from the foreground interface. Button A cycles the selected mood, B sends a Heart, and C sends the selected Mood. The sample configuration polls every 10 seconds. The firmware bounds the configured interval to 10–3,600 seconds and fetches one pending event per inbox poll.
 
-The companion advances happiness, energy, and bond by deterministic rules, while Gemini evaluates the current event, explicit mood signals, updated pet state, and up to six preceding interactions to generate emotionally appropriate responses. Replies are limited to one or two printable ASCII lines of up to 16 characters. Invalid responses and service failures yield rule-based fallback text. Companion processing runs separately from event delivery and acknowledgment. See the [companion design and evaluation protocol](backend/PET_AI.md).
+To avoid superficial API wrapping under embedded hardware constraints, the companion uses a deterministic-generative hybrid architecture. Deterministic rules govern core pet state transitions (happiness, energy, and bond) and guarantee reliable message delivery, while Vertex AI Gemini conditions on the updated pet state, explicit mood signals, and a sliding window of up to six preceding interactions to interpret cross-turn emotional context. Outputs are strictly constrained to 1–2 printable ASCII lines of up to 16 characters for the micro-OLED display; any formatting violation, timeout, or upstream fault triggers deterministic rule-based fallback text without blocking event delivery or acknowledgment. See the [companion design and evaluation protocol](backend/PET_AI.md).
 
 ## Components and validation status
 
@@ -29,7 +29,7 @@ The companion advances happiness, energy, and bond by deterministic rules, while
 | Shared companion | Deterministic state updates and optional Gemini inference through Vertex AI. Preliminary cloud and one-board observations are recorded separately from final system evaluation. |
 | Final hardware | Two assembled keychains with external buttons, 128×64 OLEDs, battery power, and vibration are planned. Vibration has no active firmware path. Final assembly, battery and vibration measurements, and full two-device testing remain pending. |
 
-The [prototype validation record](firmware/BOARD_TEST.md) and [preliminary AI evaluation](evaluation/AI_EVALUATION.md) describe the recorded setup, measurements, and limits of the evidence. Final results, discussion, and conclusions remain pending.
+The [prototype validation record](firmware/BOARD_TEST.md) and [AI evaluation report](evaluation/AI_EVALUATION.md) document single-board bring-up, cloud reliability checks, fault-injection tests, and multi-arm ablation benchmarks (rule baseline vs. stateless Gemini vs. history-conditioned Gemini). Full two-device enclosure assembly and end-to-end hardware benchmarks are in final integration.
 
 ## Repository structure
 
