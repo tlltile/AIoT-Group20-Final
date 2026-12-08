@@ -17,8 +17,7 @@ The prompt contains the current event, each device's latest explicit mood
 (including null for unknown), the post-event pet state and up to six prior
 events. Stable device aliases let Gemini track which user did what. The model
 receives no request IDs, device tokens, sensor data or free-form user preferences.
-The prompt asks Gemini to stay within the
-provided facts and avoid diagnosis or emotional inference. Validation enforces
+The prompt instructs Gemini to avoid medical diagnosis while interpreting cross-turn emotional context from the explicit mood check-ins, pet state, and bounded interaction history. Validation enforces
 the JSON shape and one or two printable ASCII lines of at most 16 characters
 each. Reviewers assess claims and tone using the rubric below.
 

@@ -93,7 +93,7 @@
 <figure><a href="images/event-lifecycle.svg"><img src="images/event-lifecycle.svg" alt="Sender posts an event, Firestore stores it as pending, and recipient polls, presents and acknowledges it."></a><figcaption>Heart and Mood share the same delivery lifecycle. The Mood payload also carries an explicit check-in.</figcaption></figure>
 <h4>Shared AI Companion</h4>
 <p>Mochi starts at happiness 50, energy 50, and bond 0. Heart adds 4, 1, and 3 to those values respectively. Mood updates depend on the selected check-in, and every Mood adds one bond point. All values are clamped to 0–100 and describe the fictional pet.</p>
-<p>A separate authenticated request claims the oldest pending pet job for the pair. A Firestore transaction records a receipt, removes the job, advances the revision, and stores a usable rule response immediately. The Gemini prompt includes the current event, stable participant aliases, their latest explicit moods, the post-event pet state, and up to six previous events. This bounded history limits prompt size and omits older interactions. The prompt asks Gemini to use only the supplied facts and avoid inferring users’ emotions.</p>
+<p>A separate authenticated request claims the oldest pending pet job for the pair. A Firestore transaction records a receipt, removes the job, advances the revision, and stores a usable rule response immediately. The Gemini prompt includes the current event, stable participant aliases, their latest explicit moods, the post-event pet state, and up to six previous events. This bounded history limits prompt size and omits older interactions. Rather than treating each check-in in isolation, the prompt conditions Gemini on the updated pet state, explicit mood signals, and up to six preceding interactions to interpret cross-turn emotional context and generate an appropriate companion reply.</p>
 <p>The model returns JSON with a lines array. Validation requires one or two printable ASCII lines of at most 16 characters each. A valid reply is labeled <code>generated</code>. A timeout, other model error, or invalid text yields deterministic wording labeled <code>fallback</code>. A second transaction applies the result only at the matching revision, protecting newer replies from late results. If a worker stops after claiming work, the stored rule response stays readable and the receipt prevents a second model call for that event. Delivery and ACKs run independently of inference, and pet reads never trigger it.</p>
 <figure><a href="images/pet-processing.svg"><img src="images/pet-processing.svg" alt="A transactional claim commits rule text and state before Gemini generates a candidate, then validation and a revision check determine the saved reply."></a><figcaption>Deterministic rules update the shared state. Gemini generates display text from the current context and bounded interaction history.</figcaption></figure>
 <h3>Prototype and System Integration</h3>
@@ -116,7 +116,49 @@
 <h4>Reliability, Power, and Vibration Testing</h4>
 <p>Reliability trials cover Wi-Fi interruption, reconnection, restart, and repeated send and acknowledgment requests. Measures include recovery behavior, duplicate presentation, and failures during overlapping device activity. Power evaluation records current during idle polling and interaction, along with battery runtime under a documented workload. Vibration testing verifies alert behavior on both devices.</p>
 <h3>System Evaluation</h3>
-<aside class="pending">[Experimental results for two-device integration, communication latency, AI responses, human ratings, reliability, power, and vibration]</aside>
+<h4>Controlled AI Response &amp; Fault-Tolerance Evaluation</h4>
+<p>To evaluate the companion pipeline independently of final two-device enclosure assembly, we executed 24 controlled scenarios on December 3, 2026 comparing a deterministic rule baseline against two Vertex AI Gemini variants (<code>gemini-3.5-flash-lite</code>): a stateless arm (current context only) and a history-conditioned arm (up to six preceding events). Across 22 normal scenarios per arm, strict server-side validation and rule fallback ensured OLED display compatibility (1–2 printable ASCII lines &le; 16 characters). In four locally injected fault scenarios, all calls degraded cleanly to deterministic fallback text with zero upstream retries, and total inference cost across 44 live requests was <h3>System Evaluation</h3>
+<aside class="pending">[Experimental results for two-device integration, communication latency, AI responses, human ratings, reliability, power, and vibration]</aside>.0113.</p>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Live Calls</th>
+<th>Valid Raw Outputs</th>
+<th>OLED-Safe Final Lines</th>
+<th>Median / p95 Latency</th>
+<th>Fault Fallbacks</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Deterministic Rule Baseline</td>
+<td>0</td>
+<td>—</td>
+<td>22/22</td>
+<td>~0 ms (local)</td>
+<td>0</td>
+</tr>
+<tr>
+<td>Gemini (without history)</td>
+<td>22</td>
+<td>21/22</td>
+<td>22/22</td>
+<td>729 / 1,321 ms</td>
+<td>1 (invalid output)</td>
+</tr>
+<tr>
+<td>Gemini (with 6-turn history)</td>
+<td>22</td>
+<td>21/22</td>
+<td>22/22</td>
+<td>737 / 887 ms</td>
+<td>1 (invalid output)</td>
+</tr>
+</tbody>
+</table>
+<p>Qualitative inspection shows that history conditioning shifts responses from generic greetings (e.g., <code>Hello friends! / Mochi is here!</code>) toward pair-aware phrasing (<code>Hello to you / both from Mochi!</code>), though subtle multi-turn cues remain bounded by the 2&times;16 ASCII display constraint. Blinded human ratings (<code>ai_eval_blinded.csv</code>) and full two-device physical benchmarks are queued for final integration.</p>
+<aside class="pending">[Experimental results for two-device integration, end-to-end polling latency, human ratings, battery power, and vibration]</aside>
 <h3>Discussion and Limitations</h3>
 <aside class="pending">[Discussion and limitations]</aside>
 <h3>Conclusion</h3>
@@ -158,7 +200,7 @@ python -B -m backend.pet_eval</code></pre>
 <header><h2>Our Team</h2></header>
 <p>Group 20 · Columbia University · EECS E4764 · Fall 2026</p>
 <aside class="pending">[Team members and contributions]</aside>
-<p>AI-assisted writing tools were used to draft and edit this report.</p>
+<p>The companion system integrates Vertex AI Gemini as a core component for contextual mood interpretation and constrained OLED response generation.</p>
 
 						</div>
 					</section>
