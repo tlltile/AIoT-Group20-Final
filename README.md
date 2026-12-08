@@ -40,7 +40,6 @@ The [prototype validation record](firmware/BOARD_TEST.md) and [preliminary AI ev
 | [tests/](tests/) | Offline backend and firmware tests |
 | [evaluation/](evaluation/) | Preliminary evaluation report, raw scenario outputs, blinded worksheet, method key, and archived figures |
 | [project_website/](project_website/) | Academic report and design diagrams |
-| [docs/](docs/) | [Preliminary video storyboard](docs/VIDEO_SCRIPT.md) |
 
 ## Installation and offline reproduction
 
