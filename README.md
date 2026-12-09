@@ -6,6 +6,18 @@ LDR Shared Pet gives people in long-distance relationships a low-effort way to s
 
 The final demonstration paired a fully assembled, USB-powered Adafruit ESP32 Feather V2 breadboard running MicroPython v1.29.0 (Device A) with a Windows Python simulator (Device B). Device A supports five moods (happy, calm, tired, busy, and sad), hugs, three preset check-ins, a replay button, and Space Mode. The OLED displays the local mood as Pip’s expression and renders incoming messages beneath it. Device A’s onboard NeoPixel provides incoming event cues. The firmware also includes PWM paths for a piezo and a transistor-driven vibration motor.
 
+## Project Website / Web Report
+
+Read the [final project web report](project_website/index.html) for the system design, validation results, prototype media, and demonstration.
+
+To preview locally, run this command from the repository root:
+
+```powershell
+python -m http.server 8000 --directory project_website
+```
+
+Open [the local preview](http://127.0.0.1:8000/).
+
 ## System architecture
 
 ```mermaid

@@ -1,0 +1,285 @@
+<!DOCTYPE HTML>
+<!--
+	Prologue by HTML5 UP
+	html5up.net | @n33co
+	Free for personal and commercial use under the CCA 3.0 license (html5up.net/license)
+-->
+<html lang="en">
+	<head>
+		<title>LDR Shared Pet | Columbia EECS E4764 Group 20</title>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<!--[if lte IE 8]><script src="assets/js/ie/html5shiv.js"></script><![endif]-->
+		<link rel="stylesheet" href="assets/css/main.css" />
+		<link rel="stylesheet" href="assets/css/report.css" />
+		<!--[if lte IE 8]><link rel="stylesheet" href="assets/css/ie8.css" /><![endif]-->
+		<!--[if lte IE 9]><link rel="stylesheet" href="assets/css/ie9.css" /><![endif]-->
+	</head>
+	<body>
+
+			<div id="header">
+
+				<div class="top">
+
+						<div id="logo">
+							<h1 id="title">LDR Shared Pet</h1>
+							<p>Columbia University <br>
+								EECS E4764 Fall 2026 <br>
+								Artificial Intelligence of Things<br>
+								Group 20 Project Report
+							</p>
+						</div>
+
+						<nav id="nav">
+
+							<ul>
+								<li><a href="#top" id="top-link" class="skel-layers-ignoreHref"><span class="icon fa-home">Abstract</span></a></li>
+								<li><a href="#motivation" id="motivation-link" class="skel-layers-ignoreHref"><span class="icon fa-th">Motivation</span></a></li>
+								<li><a href="#system" id="system-link" class="skel-layers-ignoreHref"><span class="icon fa-th">System</span></a></li>
+								<li><a href="#results" id="results-link" class="skel-layers-ignoreHref"><span class="icon fa-th">Results</span></a></li>
+								<li><a href="#references" id="references-link" class="skel-layers-ignoreHref"><span class="icon fa-th">References</span></a></li>
+								<li><a href="#team" id="team-link" class="skel-layers-ignoreHref"><span class="icon fa-user">Our Team</span></a></li>
+								<li><a href="#contact" id="contact-link" class="skel-layers-ignoreHref"><span class="icon fa-envelope">Team &amp; Contact</span></a></li>
+							</ul>
+						</nav>
+
+				</div>
+
+			</div>
+
+			<div id="main">
+
+					<section id="top" class="one dark cover">
+						<div class="container">
+<header>
+  <p class="report-course">Columbia University · EECS E4764 · Group 20 · Fall 2026</p>
+  <h2 class="alt">LDR Shared Pet</h2>
+  <p>A low-effort check-in device for long-distance relationships</p>
+</header>
+<h3>Abstract</h3>
+<p class="abstract">LDR Shared Pet lets two people exchange moods, hugs, and preset check-ins around Pip, a shared virtual pet. The design pairs two identical ESP32 Feather V2 keychains running MicroPython. Each keychain uses the authenticated Cloud Run API to send and receive events, and Cloud Firestore persists those events and tracks acknowledgments. Vertex AI Gemini generates short companion replies to eligible moods and check-ins from either partner. The integrated demonstration verified bidirectional mood delivery, hugs, preset check-ins, OLED and NeoPixel feedback, Space Mode, and live Gemini text using one physical prototype and a test peer. An additional 20 offline checks exercised the protocol and backend.</p>
+<footer class="report-actions">
+  <a href="#system" class="button scrolly">Explore the system</a>
+  <a href="#demonstration" class="report-demo-link">Final demonstration <span aria-hidden="true">↓</span></a>
+</footer>
+						</div>
+					</section>
+
+					<section id="motivation" class="two">
+						<div class="container">
+<header><h2>Motivation</h2></header>
+<h3>Introduction</h3>
+<p>When partners live apart, work schedules and time zones can make a brief exchange difficult to coordinate. A sender may want to signal how they feel or acknowledge their partner while leaving room for a later conversation. LDR Shared Pet makes these signals asynchronous through two identical keychains, one for each partner. A hug carries a simple gesture, a mood expresses a self-reported state, and a preset check-in conveys an explicit message.</p>
+<h3>Related work and existing solutions</h3>
+<p>Chung, Lee, and Selker’s <em>Lover’s Cups</em> explored remote communication through the everyday act of drinking. Bond Touch bracelets carry tap patterns to a paired user through light and vibration. Both illustrate how a small physical input can carry social meaning. Bandai’s Original Tamagotchi illustrates a different interaction pattern, in which a virtual character gives users a recurring focus for brief interactions. <a href="#ref-related">Related work sources</a></p>
+<p>Pip gives the pair a shared character and a consistent voice. A small set of explicit moods and check-ins gives the receiver readable context and gives the model bounded inputs. Each keychain sends these signals directly over Wi-Fi and offers Space Mode to pause physical notification cues.</p>
+<h3>Project objectives</h3>
+<ul>
+  <li>Make mood sharing, hugs, and check-ins accessible through a small set of physical controls.</li>
+  <li>Route accepted events to an authenticated partner, retain pending items, and record device acknowledgments.</li>
+  <li>Generate short contextual replies for Pip within the OLED’s text constraints while preserving delivery of the original interaction.</li>
+  <li>Validate the integrated hardware-to-cloud path, peer behavior, and selected backend edge cases.</li>
+</ul>
+						</div>
+					</section>
+
+					<section id="system" class="three">
+						<div class="container">
+<header><h2>System</h2></header>
+<h3>Final architecture</h3>
+<p>Devices A and B have the same design. Each keychain uses an Adafruit ESP32 Feather V2 running MicroPython, an SSD1306 OLED, four buttons, and the onboard NeoPixel. Both connect over Wi-Fi to the same authenticated HTTPS API on Google Cloud Run. Either device can send and receive moods, hugs, and check-ins. An eligible mood or check-in from either keychain can also trigger Pip’s companion message, which the server delivers to the other keychain.</p>
+<p>The Python HTTP handler centralizes authentication, pair membership, event routing, storage, and Gemini inference. Each keychain handles its own input, display, and feedback. Firestore retains pair state and provides a durable inbox for each partner. Both keychains use the same send, poll, and acknowledgment protocol.</p>
+<figure>
+  <a href="images/architecture.svg"><img src="images/architecture.svg" width="760" height="526" alt="Two identical ESP32 Feather V2 keychains exchange authenticated HTTPS requests with Cloud Run, which stores events and state in Firestore and calls Vertex AI Gemini." /></a>
+  <figcaption><strong>Figure 1.</strong> Intended dual-keychain architecture. Devices A and B have identical hardware, firmware, and communication capabilities. Each exchanges events through the authenticated Cloud Run API.</figcaption>
+</figure>
+<h3>Hardware design and peripheral integration</h3>
+<p>Each keychain uses the Feather V2 for processing, Wi-Fi, and RGB notifications. I²C connects the SSD1306 OLED over two signal lines, leaving dedicated GPIO inputs for the four buttons. Each switch is an active-low input with an internal pull-up, and the firmware debounces switch transitions before emitting a button action. Both keychains use the same peripheral connections and a common ground within each unit.</p>
+<div class="table-wrap">
+  <table>
+    <caption>Table 1. Peripheral allocation for each keychain</caption>
+    <thead><tr><th scope="col">Peripheral</th><th scope="col">Connection</th><th scope="col">Function</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">SSD1306 OLED</th><td>GPIO22 SDA, GPIO20 SCL, 3.3 V and GND</td><td>128 × 64 pixels, I²C address <code>0x3C</code>, 100 kHz</td></tr>
+      <tr><th scope="row">Buttons B1–B4</th><td>GPIO33, 15, 4, and 19</td><td>Mood and Space Mode, hug and select, menu, replay</td></tr>
+      <tr><th scope="row">Onboard NeoPixel</th><td>GPIO0 data, GPIO2 active-high enable</td><td>Color and flash cues for incoming events</td></tr>
+      <tr><th scope="row">PWM outputs</th><td>GPIO27 piezo, GPIO13 external driver</td><td>Firmware paths for a piezo and a transistor-driven vibration motor.</td></tr>
+    </tbody>
+  </table>
+</div>
+<h3>Embedded firmware and user interface</h3>
+<p>The same firmware runs on both keychains, with a distinct device identity and peer configuration for each. The MicroPython v1.29.0 application uses cooperative tasks to scan buttons, handle feedback, and schedule synchronization. Each keychain requests an inbox poll about every six seconds when idle. A newly queued event also requests a sync. The network module saves outgoing events to a flash outbox before transmitting them and retries a failed send using the saved event ID. Local state retains the selected mood, Space Mode flag, and last received text across restarts.</p>
+<p>The display renders the local mood as Pip’s expression and wraps received text beneath it. The firmware uses an 8 × 8 pixel font with room for four lines of 16 characters below the face. On the home screen, B1 cycles and shares happy, calm, tired, busy, and sad. Holding B1 for 800 ms toggles Space Mode. B2 sends a hug. B3 opens and advances the menu, where B2 selects a preset check-in (“I’m home,” “I’m safe,” or “Call me”). B4 replays the last received message.</p>
+<p>For incoming moods the NeoPixel uses green for happy, cyan for calm, yellow for tired, orange for busy, and blue for sad. A hug gives two pink flashes, a check-in uses white, and a companion reply uses purple. Space Mode mutes the physical cues while retaining OLED presentation and acknowledgment. It pauses outgoing mood and presence sharing, while hugs and check-ins remain deliverable.</p>
+<h3>Cloud infrastructure and authenticated communication</h3>
+<p>Requests use <code>X-Device-Id</code> and an <code>Authorization: Bearer</code> header. The server hashes the presented token with SHA-256 and compares it with the registered digest in <code>users/{deviceId}</code>. The registered record supplies the pair and partner IDs used for routing. Absent or invalid credentials yield HTTP 401. The Cloud Run runtime accesses the named Firestore database through the Admin SDK and IAM. Firestore rules deny direct client access. The prototype firmware used MicroPython HTTPS without root certificate pinning.</p>
+<h3>Firestore event lifecycle</h3>
+<p>Each pair has a state collection for current mood, presence, Space Mode, and last-seen time. Its events collection is the durable inbox. A create-only write under the sender’s event ID prevents a retried send from creating a second event document. Each new document records the sender, recipient, type, payload, server creation time, and initially false <code>delivered</code> and <code>acked</code> flags.</p>
+<ol>
+  <li><strong>Send.</strong> <code>POST /event</code> accepts an event and derives its recipient from the registered pair. A duplicate ID receives a successful duplicate response.</li>
+  <li><strong>Poll.</strong> <code>GET /poll</code> returns up to 20 events addressed to the caller with <code>acked=false</code>, ordered by creation time. Returned documents are marked <code>delivered=true</code>.</li>
+  <li><strong>Present and acknowledge.</strong> The receiving keychain presents supported events, then sends their IDs through <code>POST /ack</code>. The handler updates <code>acked</code> only for events addressed to that caller. Polling can return an item again until acknowledgment succeeds.</li>
+</ol>
+<figure>
+  <a href="images/event-lifecycle.svg"><img src="images/event-lifecycle.svg" width="760" height="546" alt="The sender posts an event with a stable ID. Firestore starts with delivered and acked false. Polling sets delivered true, and the paired recipient’s acknowledgment sets acked true." /></a>
+  <figcaption><strong>Figure 2.</strong> Event persistence and delivery. Polling sets <code>delivered</code>, and the recipient’s acknowledgment removes the event from subsequent polls. An acknowledgment records client processing of an event.</figcaption>
+</figure>
+<h3>Gemini and contextual companion responses</h3>
+<p>For a newly accepted mood or check-in, the backend saves the original event before attempting inference within the same request. Gemini is skipped when either partner is in Space Mode or the sender’s hourly usage count has reached the configured limit of 20 model calls. Hugs follow the normal delivery path.</p>
+<p>The prompt includes the current event, the sender’s explicitly shared profile fields, and up to eight recent companion interactions in the pair’s Firestore memory. It asks Gemini 3.5 Flash-Lite for a brief reply in Pip’s voice. The handler parses the JSON response, extracts <code>pet_message</code>, normalizes it to printable ASCII, and caps it at 60 characters for the OLED. Model errors or missing reply text produce a fixed Pip message. The service writes the reply as a separate <code>companion</code> event with a <code>-pet</code> suffix and stores a short event-and-reply entry in the rolling memory. A recipient can fetch and acknowledge the original and companion events through the same protocol.</p>
+<figure>
+  <a href="images/pet-processing.svg"><img src="images/pet-processing.svg" width="760" height="584" alt="Cloud Run persists a mood or check-in, checks Space Mode and the usage limit, builds a bounded prompt, and sends it to Gemini. Normalized text or a fallback is persisted as a separate companion event and added to pair memory." /></a>
+  <figcaption><strong>Figure 3.</strong> Server-side generation of a companion reply. Inference reads bounded pair context and produces an ordinary inbox event for the recipient.</figcaption>
+</figure>
+<h3 id="demonstration">Final prototype and demonstration</h3>
+<h4>Final Product Design</h4>
+<p>The intended compact enclosure places Pip’s OLED above four tactile buttons for sharing moods, sending hugs, navigating the menu, and replaying messages. A loop at the top accepts a keyring, and the base provides access to USB-C.</p>
+<figure class="product-design">
+  <a href="images/final_product_design.png"><img src="images/final_product_design.png" width="2012" height="1076" loading="lazy" alt="Exploded rendering of the keychain enclosure with a front display, four buttons, rear tray, and numbered fit order" /></a>
+  <figcaption><strong>Figure 4.</strong> Exploded enclosure rendering showing the fit order for the front housing and rear tray. The rendering labels its board model Feather ESP32-S3.</figcaption>
+</figure>
+<h4>Functional Hardware Prototype</h4>
+<figure class="hardware-prototype">
+  <img src="images/breadboard_prototype.jpg" width="720" height="960" loading="lazy" alt="Feather V2 and wired components mounted on the project breadboard" />
+  <figcaption><strong>Figure 5.</strong> Working USB-powered breadboard with an Adafruit ESP32 Feather V2, a 128 × 64 SSD1306 OLED connected over I²C, four button inputs, and the onboard NeoPixel. The prototype used Wi-Fi to exchange events, displayed incoming messages, and used the NeoPixel for event-specific feedback.</figcaption>
+</figure>
+<h4>Final Demonstration</h4>
+<figure class="demo-media">
+  <iframe src="https://www.youtube.com/embed/EfvwdhUy4Dw" width="560" height="315" title="LDR Shared Pet final demonstration" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe>
+  <figcaption><a href="https://www.youtube.com/watch?v=EfvwdhUy4Dw">Watch the demonstration on YouTube</a>.</figcaption>
+</figure>
+						</div>
+					</section>
+
+					<section id="results" class="two">
+						<div class="container">
+<header><h2>Results</h2></header>
+<h3>Experimental methodology</h3>
+<p>The integrated demonstration used one USB-powered Feather V2 and a Windows simulator as the test peer. It exercised the deployed Cloud Run API and Firestore with live Vertex AI inference. The team observed the physical controls, OLED, and NeoPixel and compared client event IDs with the corresponding Firestore documents. An invalid-token request exercised rejection before the authenticated poll. <a href="https://github.com/tlltile/AIoT-Group20-Final/blob/TL/simulator/README.md">Test client setup</a></p>
+<p>The separate offline evaluation used the Firestore and Functions emulators, synthetic device credentials, a simulated board, and a Gemini stub. It comprised seven emulator regression tests and 13 smoke checks. This setup exercised backend and client protocol behavior under controlled local conditions. The physical demonstration supplied the hardware and live model evidence. <a href="https://github.com/tlltile/AIoT-Group20-Final/blob/TL/backend/DEPLOYMENT.md#offline-regression-checks">Offline verification procedure</a></p>
+<h3>Final system validation</h3>
+<div class="table-wrap">
+  <table class="validation-table">
+    <caption>Table 2. Observations from the integrated demonstration and offline checks</caption>
+    <thead><tr><th scope="col">Area</th><th scope="col">Verified result</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Physical device and authentication</th><td>The Feather associated with Wi-Fi and communicated with Cloud Run over HTTPS. Valid credentials enabled requests. An invalid bearer token returned HTTP 401.</td></tr>
+      <tr><th scope="row">Moods, hugs, and check-ins</th><td>Mood delivery succeeded in both directions between the physical prototype and the test peer. The demonstration exercised hugs and preset check-in submission.</td></tr>
+      <tr><th scope="row">Embedded feedback and Space Mode</th><td>Buttons drove mood and menu actions. The OLED rendered Pip, mood changes, and incoming text. Event-specific NeoPixel cues appeared with Space Mode off. In Space Mode, display and acknowledgments continued with physical feedback muted.</td></tr>
+      <tr><th scope="row">Live Gemini</th><td>Vertex AI generated short companion replies. One observed example was “Pip sends a cozy cuddle!”</td></tr>
+      <tr><th scope="row">Firestore delivery</th><td>Original and companion events persisted in Firestore. The recipient polled the inbox and acknowledged event IDs.</td></tr>
+      <tr><th scope="row">Offline verification</th><td><strong>20 successful checks</strong> across seven emulator regression tests and 13 smoke checks.</td></tr>
+    </tbody>
+  </table>
+</div>
+<aside class="result-note">
+  <h4>Server-side companion creation interval</h4>
+  <p>Across observed live runs, Firestore persisted the companion event <strong>749–843 ms</strong> after the triggering mood event (inter-event creation interval, excluding client network transit, polling, and rendering). <a href="https://github.com/tlltile/AIoT-Group20-Final/blob/TL/docs/FINAL_VALIDATION.md">Final validation record</a></p>
+</aside>
+<h4>Firestore evidence for a sad mood and companion reply</h4>
+<p>The screenshots show an original <code>mood</code> event with the value <code>sad</code> and its corresponding <code>companion</code> event with Pip’s reply, “Pip sends a cozy cuddle!” Firestore stored both documents. Both show <code>delivered: true</code> and <code>acked: true</code>, confirming that the recipient polled and acknowledged each event.</p>
+<p>In this captured run, the Firestore creation timestamps are <code>11:25:11.745</code> for the mood and <code>11:25:12.494</code> for the companion event (a <strong>749 ms</strong> creation interval). Open either screenshot to view it at full resolution.</p>
+<div class="validation-images">
+  <figure>
+    <a href="images/firestore_events.png" target="_blank" rel="noopener"><img src="images/firestore_events.png" width="2048" height="1064" loading="lazy" alt="Full-resolution Firestore screenshot of the sad mood document with delivered and acked set to true" /></a>
+    <figcaption><strong>Figure 6.</strong> Original sad mood event in Firestore, created at 11:25:11.745.</figcaption>
+  </figure>
+  <figure>
+    <a href="images/gemini_response.png" target="_blank" rel="noopener"><img src="images/gemini_response.png" width="2048" height="1064" loading="lazy" alt="Full-resolution Firestore screenshot of Pip’s companion reply with delivered and acked set to true" /></a>
+    <figcaption><strong>Figure 7.</strong> Corresponding companion event in Firestore, created at 11:25:12.494.</figcaption>
+  </figure>
+</div>
+<h3>Preliminary AI evaluation</h3>
+<p>On December 3, 2026, the earlier companion pipeline was evaluated on 24 synthetic scenarios using a deterministic rule baseline and two Gemini variants. One variant used current context only, and the other also received up to six prior events. The 22 normal scenarios per method used the earlier output format of one or two printable ASCII lines of up to 16 characters each. The preliminary timings therefore describe the scenario runner for that design. <a href="https://github.com/tlltile/AIoT-Group20-Final/blob/13652943469999fac2a3a202e59d544b4ce6558c/evaluation/AI_EVALUATION.md">Archived evaluation methodology and data</a></p>
+<div class="table-wrap wide-table" role="region" aria-label="Preliminary evaluation results" tabindex="0">
+  <table>
+    <caption>Table 3. Preliminary companion response evaluation, normal scenarios</caption>
+    <thead><tr><th scope="col">Method</th><th scope="col">Valid raw model outputs</th><th scope="col">OLED-safe final outputs</th><th scope="col">Median / p95 processing time</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Deterministic rules</th><td>—</td><td>22/22</td><td>—</td></tr>
+      <tr><th scope="row">Gemini without history</th><td>21/22</td><td>22/22</td><td>729 / 1,321 ms</td></tr>
+      <tr><th scope="row">Gemini with history</th><td>21/22</td><td>22/22</td><td>737 / 887 ms</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>In addition, two local fault cases per Gemini variant produced the expected fallback with zero upstream calls. The preliminary runner executed live requests sequentially in fixed arm order. The evaluation recorded output validity, display compatibility, and processing time.</p>
+<h3>Discussion and future work</h3>
+<p>The next hardware iteration can miniaturize the breadboard design into the intended portable keychain and measure how display duty cycle, Wi-Fi polling, and sleep affect battery life during everyday wearable use. Further companion work can expand opt-in personalization and contextual memory. Broader user studies could evaluate usability and emotional engagement over time. Load and failure-recovery tests could guide improvements to pair isolation at scale, inbox handling, and deployment robustness.</p>
+<h3>Conclusion</h3>
+<p>LDR Shared Pet defines two identical keychains that exchange moods, hugs, and check-ins through an authenticated cloud inbox. Each keychain provides the same controls, displays incoming events beneath Pip’s expression, and lets its user mute physical cues with Space Mode. The integrated demonstration verified the embedded-to-cloud interaction path and bidirectional mood delivery. Saving the original event before inference lets the partner’s signal reach the recipient independently of the optional reply from Pip.</p>
+						</div>
+					</section>
+
+					<section id="references" class="three">
+						<div class="container">
+<header><h2>References</h2></header>
+<h3>Project sources and reproducibility</h3>
+<p>The final source revision records the shared keychain firmware, Cloud Run handler, configuration examples, and validation evidence. Use the setup guides with a separately configured project and locally stored device configuration. <a href="https://github.com/tlltile/AIoT-Group20-Final/tree/TL">Final source revision</a></p>
+<ul class="reference-list">
+  <li><a href="https://github.com/tlltile/AIoT-Group20-Final/blob/TL/docs/FINAL_VALIDATION.md">Final demonstration validation</a></li>
+  <li><a href="https://github.com/tlltile/AIoT-Group20-Final/blob/TL/backend/API.md">REST API and Firestore schema</a> · <a href="https://github.com/tlltile/AIoT-Group20-Final/blob/TL/backend/DEPLOYMENT.md">Deployment and offline verification guide</a></li>
+  <li><a href="https://github.com/tlltile/AIoT-Group20-Final/blob/TL/hardware/PIN_ALLOCATION.md">Breadboard pin allocation</a> · <a href="https://github.com/tlltile/AIoT-Group20-Final/blob/TL/firmware/README.md">Feather firmware guide</a></li>
+  <li><a href="https://github.com/tlltile/AIoT-Group20-Final/blob/13652943469999fac2a3a202e59d544b4ce6558c/evaluation/AI_EVALUATION.md">Preliminary AI evaluation and archived data</a></li>
+</ul>
+<h3 id="ref-related">Related work and existing solutions</h3>
+<ul class="reference-list">
+  <li>H. Chung, C.-H. J. Lee, and T. Selker. “Lover’s Cups: Drinking Interfaces as New Communication Channels.” <em>CHI ’06 Extended Abstracts</em>, 2006, pp. 375–380. <a href="https://www.sciweavers.org/publications/lovers-cups-drinking-interfaces-new-communication-channels">Publication record</a></li>
+  <li>Bond Touch. <a href="https://help.bond-touch.com/en/articles/9974258-how-to-send-and-receive-a-touch">How to send and receive a Touch</a>.</li>
+  <li>Bandai. <a href="https://tamagotchi-official.com/manual/toy/original/Original_webmanual.pdf">Original Tamagotchi instruction manual</a>.</li>
+</ul>
+<h3>Technical documentation</h3>
+<ul class="reference-list">
+  <li>Adafruit. <a href="https://learn.adafruit.com/adafruit-esp32-feather-v2/pinouts">ESP32 Feather V2 pinout</a>.</li>
+  <li>MicroPython. <a href="https://docs.micropython.org/en/latest/reference/mpremote.html">MicroPython remote-control tooling</a>.</li>
+  <li>Google Cloud. <a href="https://docs.cloud.google.com/run/docs/deploy-functions">Deploy a Cloud Run function</a> · <a href="https://docs.cloud.google.com/gemini/platform/models/gemini/3-5-flash-lite">Gemini 3.5 Flash-Lite</a>.</li>
+  <li>Firebase. <a href="https://firebase.google.com/docs/firestore/manage-databases">Manage Firestore databases</a>.</li>
+</ul>
+						</div>
+					</section>
+
+					<section id="team" class="two">
+						<div class="container">
+<header><h2>Our Team</h2></header>
+<p>Group 20 · Columbia University · EECS E4764 · Fall 2026</p>
+<dl class="contributors">
+  <dt>Loon Wei Foo</dt><dd>Led hardware development, including physical prototyping, peripheral integration, hardware testing, and the associated embedded firmware.</dd>
+  <dt>Aparnna Ajay</dt><dd>Developed the cloud backend and associated cloud software.</dd>
+  <dt>Tongxuan Li</dt><dd>Integrated Gemini AI and brought the hardware, firmware, cloud backend, and companion software together in the final prototype.</dd>
+</dl>
+<h3>Acknowledgments</h3>
+<p>We thank the Columbia EECS E4764 teaching staff for their guidance, the authors of the bundled MicroPython libraries, and HTML5 UP for the Prologue template. <a href="https://github.com/tlltile/AIoT-Group20-Final/blob/TL/firmware/feather_v2/LIBRARY-NOTICES.txt">Firmware library notices</a> · <a href="LICENSE.txt">Template license</a></p>
+						</div>
+					</section>
+
+					<section id="contact" class="four">
+						<div class="container">
+<header><h2>Team &amp; Contact</h2></header>
+<p>Group 20 · Columbia University · EECS E4764</p>
+<dl class="contributors contact-list">
+  <div><dt>Tongxuan Li</dt><dd><a href="mailto:tl3449@columbia.edu">tl3449@columbia.edu</a></dd></div>
+  <div><dt>Loon Wei Foo</dt><dd><a href="mailto:lf2927@columbia.edu">lf2927@columbia.edu</a></dd></div>
+  <div><dt>Aparnna Ajay</dt><dd><a href="mailto:aa5759@columbia.edu">aa5759@columbia.edu</a></dd></div>
+</dl>
+						</div>
+					</section>
+
+			</div>
+
+			<div id="footer">
+
+					<ul class="copyright">
+						<li>&copy; Group 20 · Columbia EECS E4764</li><li>Design: <a href="https://html5up.net">HTML5 UP</a></li>
+					</ul>
+
+			</div>
+
+			<script src="assets/js/jquery.min.js"></script>
+			<script src="assets/js/jquery.scrolly.min.js"></script>
+			<script src="assets/js/jquery.scrollzer.min.js"></script>
+			<script src="assets/js/skel.min.js"></script>
+			<script src="assets/js/util.js"></script>
+			<!--[if lte IE 8]><script src="assets/js/ie/respond.min.js"></script><![endif]-->
+			<script src="assets/js/main.js"></script>
+
+	</body>
+</html>

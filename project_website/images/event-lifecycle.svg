@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 546" width="760" height="546" role="img" aria-labelledby="title desc">
+  <title id="title">Firestore event lifecycle</title>
+  <desc id="desc">An event stays eligible for polling until the paired recipient acknowledges it.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#526878"/></marker>
+  </defs>
+  <style>
+    text{font-family:system-ui,"Segoe UI",sans-serif;fill:#263c4e}
+    .heading{font-size:29px;font-weight:700}
+    .label{font-size:23px;font-weight:650}
+    .detail{font-size:19px}
+    .annotation{font-size:18px;fill:#375c70}
+    .frame{fill:#fff;stroke:#c7d5de;stroke-width:2}
+    .client{fill:#edf4f8;stroke:#adbfce}
+    .service{fill:#e5eef5;stroke:#92adbf}
+    .data{fill:#e6f3ef;stroke:#a2c1b6}
+    .edge{fill:none;stroke:#526878;stroke-width:2.4;marker-end:url(#arrow)}
+    .both{marker-start:url(#arrow)}
+  </style>
+  <rect class="frame" x="1" y="1" width="758" height="544" rx="16"/>
+  <text class="heading" x="28" y="45">Firestore event lifecycle</text>
+  <rect class="client" x="28" y="69" width="704" height="76" rx="12"/>
+  <text class="label" x="46" y="100">Sending keychain · POST /event</text>
+  <text class="detail" x="46" y="127">Retried sends reuse the same event ID</text>
+  <path class="edge" d="M380 147V170"/>
+  <rect class="data" x="28" y="173" width="704" height="86" rx="12"/>
+  <text class="label" x="46" y="204">Firestore · create once under the event ID</text>
+  <text class="detail" x="46" y="231">Persist sender, recipient, payload, and creation time</text>
+  <text class="annotation" x="380" y="280" text-anchor="middle">Initial flags: delivered = false, acked = false</text>
+  <path class="edge" d="M380 286V307"/>
+  <rect class="service" x="28" y="310" width="704" height="83" rx="12"/>
+  <text class="label" x="46" y="341">Receiving keychain · GET /poll</text>
+  <text class="detail" x="46" y="368">Fetch pending events and mark delivered = true</text>
+  <path class="edge" d="M380 395V418"/>
+  <rect class="client" x="28" y="421" width="704" height="83" rx="12"/>
+  <text class="label" x="46" y="452">Present event · POST /ack</text>
+  <text class="detail" x="46" y="479">Set acked = true and remove it from subsequent polls</text>
+  <text class="annotation" x="380" y="530" text-anchor="middle">Until acknowledged, an event may reappear on a later poll.</text>
+</svg>
