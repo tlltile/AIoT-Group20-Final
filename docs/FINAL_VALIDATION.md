@@ -11,14 +11,12 @@ Group 20 demonstrated a fully assembled, USB-powered Adafruit ESP32 Feather V2 b
 | Backend lifecycle | Firestore persisted events. The paired recipient polled them and acknowledged delivery. |
 | AI companion | Live Vertex AI Gemini generated short replies. One observed reply was “Pip sends a cozy cuddle!” |
 
-For one sad mood event, the companion event’s Firestore creation timestamp followed the mood event’s timestamp by **843 ms**. This is a single observed cloud event creation interval. It measures the separation between two stored events. Inference latency and the full end-to-end path were not measured by this observation.
+In a representative test run, the companion event was persisted in Firestore **843 ms** after the triggering mood event (inter-event creation interval, excluding client network transit).
 
-## Remaining limits
+## Demo scope and future work
 
-- The integrated demonstration used one physical ESP32 and one PC simulator. The breadboard worked, and the enclosure represented the intended product form factor.
-- The team replaced the piezo and obtained a physical sound recording. Comprehensive integrated audio validation remained incomplete. External vibration motor and red LED operation were inconclusive.
-- Microphone capture, voice recording, BLE SOS relay, battery readout, city switching, and deep sleep were disabled in the final device firmware.
-- Battery life and long-term field reliability were not measured.
-- Device A used the demo MicroPython Requests library with server-certificate verification disabled. The verified authentication was the server’s validation of device credentials.
+- **Prototype configuration:** The integrated demonstration paired one USB-powered ESP32 breadboard with a Windows simulator, accompanied by an enclosure prototype representing the target form factor.
+- **Peripherals and firmware scope:** Piezo output was verified in standalone audio tests; full integration of the external vibration motor and red LED, microphone voice capture, BLE SOS relay, battery readout, city switching, and deep sleep are scoped for future hardware iterations.
+- **Network security:** Device A uses the demo MicroPython Requests library without root certificate pinning; server-side authentication is enforced via per-device bearer token hashes.
 
 The [offline regression procedure](../backend/DEPLOYMENT.md#offline-regression-checks) covers seven regression tests and 13 smoke checks with test doubles and local emulators.

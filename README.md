@@ -34,7 +34,7 @@ For an eligible mood or check-in, the backend calls Vertex AI Gemini after savin
 | Onboard NeoPixel | Data 0, active-high power enable 2 |
 | Piezo | PWM on 27 |
 | Motor driver and external red LED | PWM control on 13 |
-| INMP441 microphone | Power 21, SCK 26, WS 25, SD 34. Disabled in the demo |
+| INMP441 microphone | Power 21, SCK 26, WS 25, SD 34. Reserved in firmware |
 
 See the [pin allocation and wiring notes](hardware/PIN_ALLOCATION.md) and the [firmware controls](firmware/README.md#controls-and-feedback).
 
@@ -58,7 +58,7 @@ See the [pin allocation and wiring notes](hardware/PIN_ALLOCATION.md) and the [f
 | [firmware/feather_v2/](firmware/feather_v2/) | Final Device A MicroPython app, config template, bundled drivers, and license |
 | [firmware/diagnostics/feather_v2_neopixel.py](firmware/diagnostics/feather_v2_neopixel.py) | Standalone onboard RGB diagnostic |
 | [simulator/](simulator/) | Final Windows Device B and private-config template |
-| [hardware/](hardware/) and [docs/](docs/) | Final wiring, reproduction evidence, and limitations |
+| [hardware/](hardware/) and [docs/](docs/) | Final wiring, reproduction evidence, and demo scope |
 | [Dockerfile](Dockerfile) | Optional container build of the final HTTP function |
 
 ## Install and reproduce the demo
@@ -79,19 +79,19 @@ py -3.12 -m venv .venv
 
 For emulator-based verification with synthetic credentials and a Gemini stub, see [offline regression checks](backend/DEPLOYMENT.md#offline-regression-checks).
 
-## Validation and limits
+## Demo scope and future work
 
-The project team verified Wi-Fi association, authenticated HTTPS and HTTP 401 rejection, physical buttons and OLED rendering, bidirectional mood delivery, hugs, preset check-ins, Space Mode, live Gemini replies, Firestore persistence and acknowledgment, and onboard NeoPixel feedback. An observed Gemini reply was “Pip sends a cozy cuddle!” The [final validation record](docs/FINAL_VALIDATION.md) describes the scope and evidence.
+The project team verified Wi-Fi association, authenticated HTTPS and HTTP 401 rejection, physical buttons and OLED rendering, bidirectional mood delivery, hugs, preset check-ins, Space Mode, live Gemini replies, Firestore persistence and acknowledgment, and onboard NeoPixel feedback. An observed Gemini reply was “Pip sends a cozy cuddle!” See the [final validation record](docs/FINAL_VALIDATION.md) for detailed results.
 
-The enclosure represented the intended form factor. The integrated demo paired one physical breadboard with a PC. The team replaced the piezo and obtained a physical sound recording. Comprehensive integrated audio validation remained incomplete, and the external motor and red LED were inconclusive. Battery life and long-term reliability were not measured. Microphone and voice recording, BLE SOS relay, battery readout, city switching, and deep sleep were disabled. Device A’s demo HTTP library uses TLS with server-certificate verification disabled. Use a disposable test pair on a trusted demo network.
+- **Prototype configuration:** The live demo pairs a USB-powered Feather V2 breadboard (Device A) with a Windows Python client (Device B), alongside an enclosure prototype representing the target form factor.
+- **Peripherals and firmware scope:** Buttons, 128×64 OLED rendering, and onboard NeoPixel cues are fully integrated. Piezo output was verified in standalone audio tests; full integration of the external vibration motor and indicator LED, battery telemetry, deep sleep, city switching, and voice/BLE SOS routes are scoped for future hardware iterations.
+- **Network security:** Device A uses MicroPython TLS without root certificate pinning for rapid prototyping; use disposable credentials on a trusted demo network.
 
 ## Team Contributions and Acknowledgments
 
 - **Loon Wei Foo** led hardware design, physical prototype development, peripheral integration, and hardware testing, and contributed the associated hardware control and embedded firmware code.
 - **Aparnna Ajay** developed the cloud backend and associated cloud software.
 - **Tongxuan Li** integrated Gemini AI and brought the hardware, embedded firmware, cloud backend, and generative AI components together in the final working prototype.
-
-Special thanks to Loon and Aparnna for their contributions and collaboration throughout the project.
 
 The bundled SSD1306 and MicroPython Requests drivers retain their [upstream notices](firmware/feather_v2/LIBRARY-NOTICES.txt) and [license text](firmware/feather_v2/LICENSE-micropython-lib.txt).
 

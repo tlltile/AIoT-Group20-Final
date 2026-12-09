@@ -21,7 +21,7 @@ For `POST /event` the demo uses these types:
 - `checkin` uses `{"text":"I'm home"}`. Device A also offers “I'm safe” and “Call me”.
 - `space_mode` uses `{"on":true}` or `{"on":false}`. The server updates state directly without adding an inbox event.
 
-`POST /voice` (a WAV body and `event_id` query parameter), `POST /sos`, `GET /sos/latest` and `POST /profile` are retained server routes. The backend also accepts `sos` as an event type with the location stripped. Voice capture, BLE SOS relay, and city switching were disabled in the final Feather application.
+`POST /voice` (a WAV body and `event_id` query parameter), `POST /sos`, `GET /sos/latest` and `POST /profile` are retained server routes. The backend also accepts `sos` as an event type with the location stripped. Voice capture, BLE SOS relay, and city switching are reserved for mobile and extended client builds.
 
 ## Firestore and event lifecycle
 

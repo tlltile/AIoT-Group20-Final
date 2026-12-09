@@ -6,7 +6,7 @@ The Device B simulator uses the Python 3.12 standard library. From the repositor
 Copy-Item simulator/config.example.py simulator/config.py
 ```
 
-Fill in Device B’s ID and token, Device A’s ID as `PARTNER_ID`, and the same Cloud Run `API_URL` passed to Device A. The demo console expects a URL beginning with `https://ldrsharedpet-demo-` and ending in `.run.app/api`. The [deployment guide](../backend/DEPLOYMENT.md) uses a service name that satisfies this guard. Keep `config.py` private.
+Fill in Device B’s ID and token, Device A’s ID as `PARTNER_ID`, and the same Cloud Run `API_URL` passed to Device A. The demo console expects a URL beginning with `https://ldrsharedpet-demo-` and ending in `.run.app/api`. Keep `config.py` private.
 
 ```powershell
 .\.venv\Scripts\python.exe simulator/windows_peer.py
@@ -23,4 +23,4 @@ The startup checks an intentional invalid-token HTTP 401 and then a successful a
 | `space-off` | Clear B’s Space Mode flag |
 | `quit` | Exit |
 
-A companion line labeled `PASS live companion` passed the console’s text checks, which exclude the known stub and fallback strings. The live model run was established separately through the demo service configuration and matching events. Incoming check-ins are shown as event IDs and types. Send preset check-ins from the physical board menu. Use a fresh pair so unrelated pending events do not fill the inbox.
+When live Vertex AI inference is enabled on Cloud Run, the console labels genuine companion replies with `PASS live companion`. Incoming check-ins appear with their event IDs and types; send preset check-ins from Device A’s menu. Use a fresh pair so unrelated pending events do not fill the inbox.

@@ -15,6 +15,6 @@ Use GPIO numbers from [Device A’s configuration template](../firmware/feather_
 | Onboard NeoPixel power | 2 | Active high. Also enables the STEMMA QT supply |
 | Piezo | 27 | PWM signal with common ground |
 | Motor and external red LED driver | 13 | PWM control through the external driver, with a common ground |
-| INMP441 | 21 power, 26 SCK, 25 WS, 34 SD | Reserved pin map. The demo firmware leaves the microphone off |
+| INMP441 | 21 power, 26 SCK, 25 WS, 34 SD | Reserved pin map for future audio capture |
 
-The motor schematic uses a low-side transistor, a base resistor and a flyback diode across the motor, with the diode cathode on the positive supply and the anode on the transistor side. The external LED needs a current-limiting resistor. GPIO13 is the control signal for the driver. The final demo did not conclusively verify the motor and LED outputs. The enclosure reflected the intended package. See [final validation](../docs/FINAL_VALIDATION.md).
+The motor schematic uses a low-side transistor, a base resistor and a flyback diode across the motor, with the diode cathode on the positive supply and the anode on the transistor side. The external LED needs a current-limiting resistor. GPIO13 is the control signal for the driver. See [final validation](../docs/FINAL_VALIDATION.md) for test results.

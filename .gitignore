@@ -56,3 +56,5 @@ backup/
 .idea/
 .DS_Store
 Thumbs.db
+
+.local-archive/

@@ -35,7 +35,7 @@ The Cloud Run service account supplies Application Default Credentials for the A
 
 ## Deploy and set the endpoint
 
-Deploy in stub mode to check the installation. The Service URL must begin with `https://ldrsharedpet-demo-` and end in `.run.app` to match the Windows demo console’s host guard. The documented service name meets that convention. Clients send application credentials and therefore need a Cloud Run endpoint that accepts invocation without a Google IAM token.
+Deploy in stub mode to check the installation. The Service URL must begin with https://ldrsharedpet-demo- and end in .run.app to match the Windows demo console’s host guard. Clients send application credentials and therefore need a Cloud Run endpoint that accepts invocation without a Google IAM token.
 
 ```powershell
 $deployArgs = @(
