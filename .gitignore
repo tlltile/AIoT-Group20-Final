@@ -1,25 +1,58 @@
-# Python
+# Python and local dependencies
 __pycache__/
-*.pyc
+*.py[cod]
 .venv/
 venv/
+node_modules/
+.pytest_cache/
+.mypy_cache/
 
-# Secrets
+# Private configuration and credentials
 .env
 .env.*
 !.env.example
+*.local
+.secret*
 secrets.py
 config.py
 wifi_test.py
+.firebaserc
+pair.json
+adc.json
+application_default_credentials.json
 *credentials*.json
 *service-account*.json
+*service_account*.json
 *.pem
 *.key
+.aws/
+.config/gcloud/
 
-# Editors
+# Local integration artifacts and device state
+.local-integration/
+.firebase/
+outbox.json
+state.json
+voice.json
+voice.wav
+*.log
+*.zip
+*.7z
+*.rar
+*.tar
+*.tar.gz
+*.tgz
+*.bin
+*.img
+*.elf
+*.bak
+*.backup
+*.tmp
+backup/
+*-backup-*/
+
+# Editors and OS files
 .vscode/
 .idea/
-
-# Operating system
 .DS_Store
 Thumbs.db

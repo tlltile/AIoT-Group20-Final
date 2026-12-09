@@ -1,13 +1,12 @@
+# Keep the container build context limited to the final backend runtime files.
 **
 !Dockerfile
-!backend
+!backend/
 backend/**
-!backend/requirements.txt
-!backend/app.py
-!backend/device_auth.py
-!backend/firestore_service.py
-!backend/requirements-pet.txt
-!backend/gemini_client.py
-!backend/pet_firestore.py
-!backend/pet_logic.py
-!backend/pet_service.py
+!backend/demo/
+backend/demo/**
+!backend/demo/main.py
+!backend/demo/requirements.txt
+!backend/demo/prompts/
+backend/demo/prompts/**
+!backend/demo/prompts/companion.txt

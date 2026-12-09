@@ -1,0 +1,9 @@
+Bundled from MicroPython's upstream micropython-lib archive, revision 92ee97d.
+https://github.com/micropython/micropython-lib/tree/92ee97d
+
+* SSD1306 0.1.0 (device/lib/ssd1306.py)
+* Requests 1.1.1 (device/lib/requests/__init__.py)
+
+Both modules use the archive's default MIT terms. The original source files
+and their notices are retained. See LICENSE-micropython-lib.txt for the
+upstream license and copyright notice.

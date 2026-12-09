@@ -1,0 +1,7 @@
+# Upload only the runtime source and prompt.
+/*
+!/main.py
+!/requirements.txt
+!/prompts/
+/prompts/*
+!/prompts/companion.txt

@@ -1,0 +1,15 @@
+{
+  "project": "replace-with-your-gcp-project",
+  "database": "ldr-shared-pet-repro",
+  "pair": "ldr-demo-pair",
+  "a": {
+    "id": "ldr-demo-device-a",
+    "name": "A",
+    "token": "<replace-with-device-a-token>"
+  },
+  "b": {
+    "id": "ldr-demo-device-b",
+    "name": "B",
+    "token": "<replace-with-device-b-token>"
+  }
+}

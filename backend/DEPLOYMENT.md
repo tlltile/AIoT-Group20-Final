@@ -1,93 +1,119 @@
-# Cloud Run deployment
+# Deploy the final Cloud Run backend
 
-Project `eecs-e4764-aiot` hosts `mood-api` and its default Firestore database in
-`us-east1`. Revision `mood-api-00003-scw` served the initial deployed API validation. [Deployed service](https://mood-api-249619932245.us-east1.run.app)
+The final demo uses the entry point `api` in [backend/demo/main.py](demo/main.py), deployed as a Cloud Run Python 3.12 HTTP function. Run the PowerShell commands from the repository root with an account authorized for a separate reproduction project. The backend uses the Firebase Admin SDK for Firestore and the Google Gen AI SDK for Vertex AI. The pinned direct dependencies are in [backend/demo/requirements.txt](demo/requirements.txt).
 
-Cloud Build used the root Dockerfile and the dedicated `mood-api-build` account.
-Artifact Registry stores the Linux image in `cloud-run-source-deploy`.
-Gunicorn runs one worker and four threads, listening on the Cloud Run port
-(default 8080). Request-based CPU allocation, 0–2 instances, 1 vCPU, 512 MiB,
-concurrency 4, and a 60-second timeout are configured. Track Firestore polling,
-builds, image storage, logs and secrets alongside compute costs.
+## Set up a separate project and Firestore database
 
-## Firestore Index
-
-The pending inbox queries the collection-scope `events` index with
-`recipient_id ASC`, `status ASC`, and `created_at ASC`. Firestore uses document
-ID as the final ascending sort key. The prototype client uses the project
-identifier configured in `backend/firestore_service.py`, independently of
-the Vertex AI project environment variable.
-
-## Identity and Service Configuration
-
-The runtime account `mood-api-runtime` uses attached credentials for Firestore.
-Its Datastore User grant is scoped to the default database. It can access the
-two device secrets through individual Secret Accessor grants. The build account
-uses Cloud Run Builder. Keep token values and service-account keys outside the
-build context. For future source deployments inspect `gcloud meta list-files-for-upload`
-from the repository root and confirm the secret versions.
-
-The organization requires the Invoker IAM check. The service grants
-`roles/run.invoker` to `allUsers` so an ESP32 can connect over public HTTPS.
-Flask authenticates the device on each event and companion endpoint. The course pairing uses
-`device_A` and `device_B` with `VERIFY_PAIR_PREFIX` unset.
+Use a billed Google Cloud project with Firebase enabled and the Google Cloud and Firebase CLIs installed. Authenticate the CLIs for that project. Cloud Build and Artifact Registry must be available for source builds, and the deploying identity must be allowed to deploy the service and attach its runtime service account.
 
 ```powershell
-gcloud run deploy mood-api --project=eecs-e4764-aiot --region=us-east1 --source=. `
-  --service-account=mood-api-runtime@eecs-e4764-aiot.iam.gserviceaccount.com `
-  --build-service-account=projects/eecs-e4764-aiot/serviceAccounts/mood-api-build@eecs-e4764-aiot.iam.gserviceaccount.com `
-  --set-secrets="DEVICE_A_TOKEN=mood-device-a-token:1,DEVICE_B_TOKEN=mood-device-b-token:1" `
-  --update-env-vars="PET_GEMINI_BACKEND=vertex,PET_GEMINI_MODEL=gemini-3.5-flash-lite,GOOGLE_CLOUD_PROJECT=eecs-e4764-aiot,GOOGLE_CLOUD_LOCATION=global" `
-  --ingress=all --invoker-iam-check --allow-unauthenticated --port=8080 `
-  --min=0 --max=2 --cpu=1 --memory=512Mi --timeout=60s --concurrency=4 --cpu-throttling
+$project = 'replace-with-your-gcp-project'
+$region = 'us-central1'
+$database = 'ldr-shared-pet-repro'
+$service = 'ldrsharedpet-demo-repro'
+$runtime = "ldr-pet-runtime@$project.iam.gserviceaccount.com"
+$model = 'gemini-3.5-flash-lite'
+
+gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com firestore.googleapis.com firebaserules.googleapis.com aiplatform.googleapis.com --project=$project
+gcloud firestore databases create --database=$database --location=$region --type=firestore-native --project=$project
+gcloud iam service-accounts create ldr-pet-runtime --project=$project
+gcloud projects add-iam-policy-binding $project --member="serviceAccount:$runtime" --role=roles/datastore.user
+gcloud projects add-iam-policy-binding $project --member="serviceAccount:$runtime" --role=roles/aiplatform.user
 ```
 
-## Preliminary Deployment Validation
-
-A tagged revision reused the built image with a unique server-side
-`VERIFY_PAIR_PREFIX` and zero normal traffic. HTTPS calls created one Heart and
-one Good Mood. Matching retries returned the original IDs, conflicting retries
-returned 409, and the paired recipient retrieved and acknowledged both. The
-sender received 404 on acknowledgment, repeated acknowledgments succeeded,
-and the final isolated inbox was empty. Existing course-pair records received no writes.
-
-After the isolated trials, HTTPS checks confirmed public health, HTTP 401 for an unauthenticated inbox, and successful reads with both provisioned credentials. Subsequent physical observations are recorded in the [prototype validation guide](../firmware/BOARD_TEST.md).
-
-## Shared Companion Integration
-
-Isolated revision `mood-api-00005-kuj` generated a Heart and a Tired Mood
-reply using real Vertex AI. A pair of concurrent processor requests for one
-Heart produced one revision increment. The tagged checks verified delivery,
-request replay and conflict, recipient-only acknowledgment, pet authentication
-and matching pet reads for both participants. A separate isolated Flask
-test used live Firestore and an injected Gemini timeout to verify the fallback
-and confirm that delivery and acknowledgment still worked.
-
-The deployment record identifies revision `mood-api-00006-duv` as the promoted revision with the original
-`device_A` / `device_B` pairing. Pre- and post-promotion checks verified
-health, authentication, authenticated inbox reads and the shared pet
-snapshot using read-only requests. Revision `mood-api-00003-scw` is the
-rollback target recorded at the time of validation.
-
-The runtime service account has the project custom role
-`moodGeminiPredictor` with only `aiplatform.endpoints.predict`. It uses its
-attached ADC for Vertex AI and Firestore. Keep the existing device secrets
-and Invoker IAM settings. The pet model and location are configured in the
-revision environment.
-
-To validate changes to event delivery, deploy a tagged, zero-traffic
-revision with a fresh `VERIFY_PAIR_PREFIX` to isolate the inbox and pet
-documents. Verify the original routes plus the authenticated pet endpoints.
-Deploy the verified image digest as a second zero-traffic revision, remove
-`VERIFY_PAIR_PREFIX`, and check health and authenticated reads before
-moving traffic. Keep the prior revision available for rollback.
+Apply the [deny-by-default rules](demo/firestore.rules) and [composite events index](demo/firestore.indexes.json) to the named database. The following temporary Firebase configuration names only that database. Wait for the index to become ready before polling.
 
 ```powershell
-gcloud run services update-traffic mood-api --project=eecs-e4764-aiot --region=us-east1 `
-  --to-revisions=mood-api-00003-scw=100
+$firestoreConfig = @{
+    firestore = @(@{ database = $database; rules = 'demo/firestore.rules'; indexes = 'demo/firestore.indexes.json' })
+}
+$firestoreConfig | ConvertTo-Json -Depth 5 | Set-Content -Encoding ascii backend/firebase.deploy.local
+firebase deploy --config backend/firebase.deploy.local --project $project --only "firestore:$database"
 ```
 
-The outbox is drained by a device or authenticated test client via authenticated
-`POST /pet/process`. The backend needs no always-running instance or
-separate worker service. The processor performs one event per request.
-[Device API](API.md) · [Measured evaluation](../evaluation/AI_EVALUATION.md)
+The Cloud Run service account supplies Application Default Credentials for the Admin SDK and Vertex AI. Keep service-account keys and credentials out of the source tree. Firestore rules govern client access, while the Admin SDK uses the runtime’s IAM permissions.
+
+## Deploy and set the endpoint
+
+Deploy in stub mode to check the installation. The Service URL must begin with `https://ldrsharedpet-demo-` and end in `.run.app` to match the Windows demo console’s host guard. The documented service name meets that convention. Clients send application credentials and therefore need a Cloud Run endpoint that accepts invocation without a Google IAM token.
+
+```powershell
+$deployArgs = @(
+    'run', 'deploy', $service, "--project=$project", "--region=$region",
+    '--source=backend/demo', '--function=api', '--base-image=python312',
+    "--service-account=$runtime", '--allow-unauthenticated', '--ingress=all',
+    '--timeout=60s', '--memory=512Mi', '--min=0', '--max=2',
+    "--set-env-vars=FIRESTORE_DATABASE_ID=$database,GEMINI_MODEL=$model,GEMINI_STUB=1,GOOGLE_CLOUD_LOCATION=global"
+)
+gcloud @deployArgs
+$serviceUrl = gcloud run services describe $service --region=$region --project=$project --format='value(status.url)'
+$apiUrl = $serviceUrl.TrimEnd('/') + '/api'
+curl.exe -i "$apiUrl/poll"
+```
+
+The last command should return HTTP 401 with JSON `{"error":"missing credentials"}`. It tests application routing and authentication. The runtime options are listed in [the environment template](demo/.env.example). The named `FIRESTORE_DATABASE_ID` is required outside the emulator. The Gemini model choice is configurable for the reproduction project. The demo used `gemini-3.5-flash-lite` with `GOOGLE_CLOUD_LOCATION=global`.
+
+## Register the pair and enable live Gemini
+
+Copy [pair.example.json](tools/pair.example.json) to the ignored `backend/tools/pair.json`. Set its project and database to the values above. Use distinct `ldr-demo-` IDs, and generate separate random tokens for A and B. For example, run the following locally for each token and place its output only in the private manifest and the matching device configuration.
+
+```powershell
+.\.venv\Scripts\python.exe -c "import secrets; print(secrets.token_urlsafe(32))"
+```
+
+In a deployment shell with provisioning access to the isolated database:
+
+```powershell
+gcloud auth application-default login
+.\.venv\Scripts\python.exe backend/tools/register_pair.py --create-demo-from backend/tools/pair.json --project $project --database $database
+```
+
+The registration command requires `FIRESTORE_EMULATOR_HOST` to be unset. It atomically creates the pair and both users, and it fails if any ID already exists. Firestore stores the token hashes. Put each device’s own ID and token and the other device’s ID into the respective [Feather](../firmware/README.md) and [Windows](../simulator/README.md) configuration files. Use the exact `$apiUrl` with no trailing slash.
+
+After stub validation, enable live inference on the reproduction service:
+
+```powershell
+gcloud run services update $service --project=$project --region=$region --update-env-vars=GEMINI_STUB=0
+```
+
+With both devices out of Space Mode, a fresh mood or check-in can invoke Vertex AI and create a companion event. The [demo walkthrough](../README.md#install-and-reproduce-the-demo) gives the client sequence. See [HTTP and storage behavior](API.md).
+
+## Local Docker smoke check
+
+The repository-root [Dockerfile](../Dockerfile) packages the same Python 3.12 handler, pinned dependencies, and prompt used in the Cloud Run source deployment. From the repository root:
+
+```powershell
+docker build -t ldr-shared-pet .
+docker run --rm -p 127.0.0.1:8080:8080 -e GEMINI_STUB=1 ldr-shared-pet
+```
+
+In a second terminal, use `curl.exe -i http://127.0.0.1:8080/api/poll`. Expect HTTP 401 and `{"error":"missing credentials"}`. This check needs no device identity, cloud credentials, or database access. Stop the container before starting the Firestore emulator, which also uses port 8080.
+
+## Offline regression checks
+
+These commands target a synthetic `demo-ldr` project on loopback. Use Python 3.12, the Firebase CLI, and a Java runtime supported by the Firestore emulator. The first Firebase startup may download an emulator. Use a dedicated test shell with no live cloud environment settings. From the repository root, set up the Functions emulator’s expected `venv` and dummy ADC:
+
+```powershell
+py -3.12 -m venv backend/demo/venv
+.\backend\demo\venv\Scripts\python.exe -m pip install -r backend/demo/requirements.txt
+Copy-Item backend/tools/adc.example.json backend/tools/adc.json
+@('GEMINI_MODEL=stub','GEMINI_STUB=1') | Set-Content -Encoding ascii backend/demo/.env.local
+$env:GOOGLE_APPLICATION_CREDENTIALS = (Resolve-Path backend/tools/adc.json).Path
+$env:GOOGLE_CLOUD_PROJECT = 'demo-ldr'
+$env:GCLOUD_PROJECT = 'demo-ldr'
+$env:FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080'
+$env:GEMINI_MODEL = 'stub'
+$env:GEMINI_STUB = '1'
+$env:NO_PROXY = 'localhost,127.0.0.1'
+$env:NO_GRPC_PROXY = 'localhost,127.0.0.1'
+$env:PYTHONDONTWRITEBYTECODE = '1'
+```
+
+In that shell launch both existing suites through Firebase. Run `regression` for seven unittest cases, including the final network module with a simulated board. Run `existing` for the synthetic two-client smoke checks. Both use disposable synthetic data and the Gemini stub.
+
+```powershell
+firebase emulators:exec --config backend/firebase.json --project demo-ldr --only firestore,functions "backend\demo\venv\Scripts\python.exe -B backend\tools\check_local_integration.py regression"
+firebase emulators:exec --config backend/firebase.json --project demo-ldr --only firestore,functions "backend\demo\venv\Scripts\python.exe -B backend\tools\check_local_integration.py existing"
+```
+
+Cloud configuration references. [Cloud Run source deployment](https://docs.cloud.google.com/run/docs/deploy-functions) · [Firebase CLI multi-database configuration](https://firebase.google.com/docs/cli) · [Firestore rules deployment](https://firebase.google.com/docs/rules/manage-deploy) · [Gemini model configuration](https://docs.cloud.google.com/gemini/platform/models/gemini/3-5-flash-lite)

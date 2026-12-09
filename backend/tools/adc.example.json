@@ -1,0 +1,6 @@
+{
+  "type": "authorized_user",
+  "client_id": "local-only",
+  "client_secret": "unused",
+  "refresh_token": "unused"
+}

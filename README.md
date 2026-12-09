@@ -1,76 +1,101 @@
-# LDR Mood Tracker
+# LDR Shared Pet
 
-**Low-Effort Emotional Connection Keychain**
+**Columbia University · EECS E4764 · Artificial Intelligence of Things · Group 20 · Fall 2026**
 
-Columbia University · EECS E4764 — Artificial Intelligence of Things · Group 20 · Fall 2026
+LDR Shared Pet gives people in long-distance relationships a low-effort way to share a mood, send a hug, or check in. The pair shares a virtual pet named Pip. A button press can send an update, and the recipient can see it on an OLED or receive it in a terminal. After a mood or a check-in, Pip can add a short, context-aware message.
 
-## Overview and objectives
-
-LDR Mood Tracker is a wearable system for exchanging brief check-ins across distance. The intended pair of keychains lets users send a Heart or choose and send one of four explicit moods: Good, Okay, Tired, or Busy. An OLED and a NeoPixel provide incoming feedback, and both participants share a virtual pet named Mochi.
-
-The design reduces the interaction required to send a check-in, delivers it to the intended peer, and provides visible feedback and device acknowledgment. Users provide explicit mood inputs via device buttons, and the companion combines deterministic state transitions with an LLM (Gemini) to interpret interaction context and emotional cues and generate short context-aware replies.
+The final demonstration paired a fully assembled, USB-powered Adafruit ESP32 Feather V2 breadboard running MicroPython v1.29.0 (Device A) with a Windows Python simulator (Device B). Device A supports five moods (happy, calm, tired, busy, and sad), hugs, three preset check-ins, a replay button, and Space Mode. The OLED displays the local mood as Pip’s expression and renders incoming messages beneath it. Device A’s onboard NeoPixel provides incoming event cues. The firmware also includes PWM paths for a piezo and a transistor-driven vibration motor.
 
 ## System architecture
 
-![System architecture showing two ESP32 clients, a Cloud Run API, Firestore, and Gemini through Vertex AI](project_website/images/architecture.svg)
-
-Each ESP32 uses Wi-Fi and authenticated HTTPS to access a Flask REST API on Cloud Run. The API derives sender and peer identities from the device bearer credential. Firestore stores events, deduplication receipts, queued companion updates, and shared pet state. A recipient polls for pending messages, presents feedback, and acknowledges the event. Retries reuse the same request identifier, and repeated acknowledgments preserve the first server timestamp. See the [REST API contract](backend/API.md).
-
-The firmware separates event delivery and companion requests from the foreground interface. Button A cycles the selected mood, B sends a Heart, and C sends the selected Mood. The sample configuration polls every 10 seconds. The firmware bounds the configured interval to 10–3,600 seconds and fetches one pending event per inbox poll.
-
-To avoid superficial API wrapping under embedded hardware constraints, the companion uses a deterministic-generative hybrid architecture. Deterministic rules govern core pet state transitions (happiness, energy, and bond) and guarantee reliable message delivery, while Vertex AI Gemini conditions on the updated pet state, explicit mood signals, and a sliding window of up to six preceding interactions to interpret cross-turn emotional context. Outputs are strictly constrained to 1–2 printable ASCII lines of up to 16 characters for the micro-OLED display; any formatting violation, timeout, or upstream fault triggers deterministic rule-based fallback text without blocking event delivery or acknowledgment. See the [companion design and evaluation protocol](backend/PET_AI.md).
-
-## Components and validation status
-
-| Component | Implementation and validation |
-| --- | --- |
-| Embedded interface | ESP32 and MicroPython v1.26.0, three active-low inputs, SSD1306 OLED, and NeoPixel. Laboratory validation used a 128×32 panel. The firmware also supports a 128×64 layout, pending physical validation with the final panel. |
-| Cloud communication | Flask and Gunicorn on Cloud Run, Firestore persistence, a fixed device pairing, and device bearer authentication over TLS. Preliminary checks covered delivery, request replay, and acknowledgment with one ESP32 and a laptop peer. |
-| Shared companion | Deterministic state updates and optional Gemini inference through Vertex AI. Preliminary cloud and one-board observations are recorded separately from final system evaluation. |
-| Final hardware | Two assembled keychains with external buttons, 128×64 OLEDs, battery power, and vibration are planned. Vibration has no active firmware path. Final assembly, battery and vibration measurements, and full two-device testing remain pending. |
-
-The [prototype validation record](firmware/BOARD_TEST.md) and [AI evaluation report](evaluation/AI_EVALUATION.md) document single-board bring-up, cloud reliability checks, fault-injection tests, and multi-arm ablation benchmarks (rule baseline vs. stateless Gemini vs. history-conditioned Gemini). Full two-device enclosure assembly and end-to-end hardware benchmarks are in final integration.
-
-## Repository structure
-
-| Directory | Contents |
-| --- | --- |
-| [backend/](backend/) | REST API, Firestore integration, companion logic, model adapter, and [cloud deployment guide](backend/DEPLOYMENT.md) |
-| [firmware/](firmware/) | MicroPython application, HTTPS client, configuration template, trust anchor, and [board setup and validation procedures](firmware/BOARD_TEST.md) |
-| [tests/](tests/) | Offline backend and firmware tests |
-| [evaluation/](evaluation/) | Preliminary evaluation report, raw scenario outputs, blinded worksheet, method key, and archived figures |
-| [project_website/](project_website/) | Academic report and design diagrams |
-
-## Installation and offline reproduction
-
-Python 3.12 matches the backend container. From the repository root, create a virtual environment and install the pinned dependencies. The commands below use PowerShell.
-
-```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt -r backend/requirements-pet.txt
-.\.venv\Scripts\python.exe -B -m unittest discover -s tests -v
-.\.venv\Scripts\python.exe -B -m backend.pet_demo
-.\.venv\Scripts\python.exe -B -m backend.pet_eval
+```mermaid
+flowchart LR
+    A["Device A<br/>Feather V2, buttons, OLED, NeoPixel"]
+    B["Device B<br/>Windows Python terminal"]
+    API["Google Cloud Run<br/>Flask HTTP function (api)"]
+    DB[("Cloud Firestore<br/>Pair, state, events, memory")]
+    AI["Vertex AI Gemini<br/>Companion text"]
+    A <-->|"Wi-Fi + HTTPS /api"| API
+    B <-->|"HTTPS /api"| API
+    API <-->|"Admin SDK and runtime identity"| DB
+    API <-->|"Server-side inference"| AI
 ```
 
-The offline tests and evaluation use local test doubles and require no cloud credentials. The [AI evaluation protocol](backend/PET_AI.md#evaluation-protocol) explains the scenario conditions, output measures, and human-rating rubric.
+Both clients use a device ID and bearer token. Firestore stores the token’s SHA-256 hash and the server-side pairing. Device A keeps its outgoing events on flash and retries them with the same event ID. The server creates a Firestore document keyed by that ID. The recipient polls its unacknowledged events, renders them, and acknowledges event IDs in a separate request. The Windows console uses manual `poll` and `ack` commands. See the [REST API and Firestore schema](backend/API.md).
 
-### Backend setup
+For an eligible mood or check-in, the backend calls Vertex AI Gemini after saving the original event. The prompt uses the current event, explicitly shared profile fields, and up to eight recent companion interactions. A companion reply becomes a separate event with a `-pet` suffix and up to 60 ASCII characters for the OLED. The server uses a canned fallback when model generation raises an error or returns no companion text. Space Mode mutes Device A’s physical cues while preserving incoming OLED rendering and acknowledgments. It also pauses outgoing mood and presence sharing and suppresses new mood/check-in companion replies when either partner is in Space Mode. Hugs and check-ins still travel.
 
-Set separate `DEVICE_A_TOKEN` and `DEVICE_B_TOKEN` values privately as described in the [authentication specification](backend/API.md). Start the local Flask process from the repository root.
+## Device A hardware
+
+| Component | GPIO / setting |
+| --- | --- |
+| SSD1306 OLED | SDA 22, SCL 20, 3.3 V and GND. 128×64, address `0x3C`, 100 kHz |
+| B1 through B4 | 33, 15, 4, 19 respectively. Active-low with internal pull-ups |
+| Onboard NeoPixel | Data 0, active-high power enable 2 |
+| Piezo | PWM on 27 |
+| Motor driver and external red LED | PWM control on 13 |
+| INMP441 microphone | Power 21, SCK 26, WS 25, SD 34. Disabled in the demo |
+
+See the [pin allocation and wiring notes](hardware/PIN_ALLOCATION.md) and the [firmware controls](firmware/README.md#controls-and-feedback).
+
+| Incoming event | Onboard NeoPixel |
+| --- | --- |
+| Happy | Green |
+| Calm | Cyan |
+| Tired | Yellow |
+| Busy | Orange |
+| Sad | Blue |
+| Hug | Pink, two flashes |
+| Gemini companion | Purple |
+| Check-in | White |
+
+## Repository layout
+
+| Path | Contents |
+| --- | --- |
+| [backend/demo/](backend/demo/) | Final Cloud Run handler, dependencies, prompt, Firestore rules and index |
+| [backend/tools/](backend/tools/) | Device registration and local emulator diagnostics |
+| [firmware/feather_v2/](firmware/feather_v2/) | Final Device A MicroPython app, config template, bundled drivers, and license |
+| [firmware/diagnostics/feather_v2_neopixel.py](firmware/diagnostics/feather_v2_neopixel.py) | Standalone onboard RGB diagnostic |
+| [simulator/](simulator/) | Final Windows Device B and private-config template |
+| [hardware/](hardware/) and [docs/](docs/) | Final wiring, reproduction evidence, and limitations |
+| [Dockerfile](Dockerfile) | Optional container build of the final HTTP function |
+
+## Install and reproduce the demo
+
+Use Python 3.12 on the Windows PC. From the repository root in PowerShell:
 
 ```powershell
-.\.venv\Scripts\python.exe -B -m flask --app backend.app:create_app run
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r backend/demo/requirements.txt mpremote
 ```
 
-The health route requires no database access. The event and pet routes use Firestore through Application Default Credentials (ADC) and the project identifier configured in the Firestore client. The local Flask process does not redirect those routes to a local database. The [deployment guide](backend/DEPLOYMENT.md) documents the Firestore index, runtime permissions, and cloud configuration. The [model configuration](backend/PET_AI.md#model-configuration) describes the Gemini backend, location, and model identifier. With `PET_GEMINI_BACKEND` unset, the application uses deterministic responses.
+1. Follow the [backend deployment guide](backend/DEPLOYMENT.md) to deploy the `api` handler to a separate Cloud Run service, set up a named Firestore database and its index, and register a pair. Keep the two device tokens private.
+2. Follow the [firmware upload and run guide](firmware/README.md#upload-and-run). Copy `firmware/feather_v2/device/config.example.py` to `config.py` in the same directory. Fill in Device A’s Wi-Fi credentials, API URL, and pair credentials privately.
+3. Set up [Device B](simulator/README.md) from `simulator/config.example.py`. In another PowerShell window run `.\.venv\Scripts\python.exe simulator/windows_peer.py`. Its startup checks expect HTTP 401 for a dummy token followed by a successful authenticated poll.
+4. With Space Mode off, tap B1 on Device A. Use `poll` on Device B to see the mood and its companion reply, then `ack` and `poll` to confirm removal from the inbox. Send `mood sad` and `hug` from Device B. Check Device A’s OLED, RGB feedback and `ACK OK` serial output.
+5. On Device A, tap B3 to open and advance the menu, then tap B2 on a preset check-in. Poll and acknowledge it on Device B. Hold B1 on Device A to enable Space Mode, then send a hug from Device B. Device A should still show and acknowledge the hug with the physical cues muted. Hold B1 again to leave Space Mode.
+6. In Firestore, compare the mood, companion, hug and check-in documents with the terminal event IDs. `delivered` is set during polling. `acked` is set by the recipient’s acknowledgment.
 
-### Firmware setup
+For emulator-based verification with synthetic credentials and a Gemini stub, see [offline regression checks](backend/DEPLOYMENT.md#offline-regression-checks).
 
-Use the MicroPython and SSD1306 driver configuration documented in the [board setup guide](firmware/BOARD_TEST.md#first-time-upload). Create an ignored `firmware/config.py` from the [configuration template](firmware/config_example.py), enter Wi-Fi settings and the credential for the assigned device privately, and select the OLED height. The guide documents GPIO assignments, serial upload, TLS prerequisites, and physical checks. The firmware client uses the course Cloud Run hostname configured in its source.
+## Validation and limits
 
-## Report, references, and acknowledgments
+The project team verified Wi-Fi association, authenticated HTTPS and HTTP 401 rejection, physical buttons and OLED rendering, bidirectional mood delivery, hugs, preset check-ins, Space Mode, live Gemini replies, Firestore persistence and acknowledgment, and onboard NeoPixel feedback. An observed Gemini reply was “Pip sends a cozy cuddle!” The [final validation record](docs/FINAL_VALIDATION.md) describes the scope and evidence.
 
-The [project report](project_website/index.html) includes the technical design and proposed experimental methodology. See the [local preview instructions](project_website/PREVIEW.md) to serve the report without publishing it.
+The enclosure represented the intended form factor. The integrated demo paired one physical breadboard with a PC. The team replaced the piezo and obtained a physical sound recording. Comprehensive integrated audio validation remained incomplete, and the external motor and red LED were inconclusive. Battery life and long-term reliability were not measured. Microphone and voice recording, BLE SOS relay, battery readout, city switching, and deep sleep were disabled. Device A’s demo HTTP library uses TLS with server-certificate verification disabled. Use a disposable test pair on a trusted demo network.
 
-Technical references are collected in the [report bibliography](project_website/index.html#references). The report uses the course-provided template based on [Prologue by HTML5 UP](https://html5up.net/prologue). The companion system relies on Gemini through Vertex AI for contextual mood interpretation and response generation, as detailed in the design documentation.
+## Team Contributions and Acknowledgments
+
+- **Loon Wei Foo** led hardware design, physical prototype development, peripheral integration, and hardware testing, and contributed the associated hardware control and embedded firmware code.
+- **Aparnna Ajay** developed the cloud backend and associated cloud software.
+- **Tongxuan Li** integrated Gemini AI and brought the hardware, embedded firmware, cloud backend, and generative AI components together in the final working prototype.
+
+Special thanks to Loon and Aparnna for their contributions and collaboration throughout the project.
+
+The bundled SSD1306 and MicroPython Requests drivers retain their [upstream notices](firmware/feather_v2/LIBRARY-NOTICES.txt) and [license text](firmware/feather_v2/LICENSE-micropython-lib.txt).
+
+## References
+
+- Board pinout and serial tooling. [Adafruit ESP32 Feather V2 pinout](https://learn.adafruit.com/adafruit-esp32-feather-v2/pinouts) · [MicroPython mpremote](https://docs.micropython.org/en/latest/reference/mpremote.html)
+- Cloud source deployment, Firestore, and inference model. [Cloud Run functions](https://docs.cloud.google.com/run/docs/deploy-functions) · [Firestore rules for named databases](https://firebase.google.com/docs/firestore/manage-databases) · [Gemini 3.5 Flash-Lite](https://docs.cloud.google.com/gemini/platform/models/gemini/3-5-flash-lite)
