@@ -10,6 +10,8 @@ Each keychain has four buttons, a 128×64 SSD1306 OLED, and an onboard NeoPixel.
 
 Read the [final project web report](project_website/index.html) for the system design, validation results, prototype media, and demonstration.
 
+Visit the [published web report on GitHub Pages](https://tlltile.github.io/AIoT-Group20-Final/).
+
 To preview locally, run this command from the repository root:
 
 ```powershell
