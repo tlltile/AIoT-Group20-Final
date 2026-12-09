@@ -1,6 +1,6 @@
-# Final Feather V2 breadboard pin allocation
+# Feather V2 keychain pin allocation
 
-Use GPIO numbers from [Device A’s configuration template](../firmware/feather_v2/device/config.example.py). The demonstrator was powered by USB. Use a common ground and check the board pin labels with the [Adafruit pinout](https://learn.adafruit.com/adafruit-esp32-feather-v2/pinouts).
+Use this GPIO map for both keychains. The [shared firmware configuration template](../firmware/feather_v2/device/config.example.py) lists the same assignments. Use a common ground for each Feather and its peripherals, and check board labels against the [Adafruit pinout](https://learn.adafruit.com/adafruit-esp32-feather-v2/pinouts). The breadboard used for final validation was USB-powered.
 
 | Connection | GPIO or rail | Wiring and scope |
 | --- | --- | --- |

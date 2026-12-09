@@ -1,6 +1,6 @@
 # Deploy the final Cloud Run backend
 
-The final demo uses the entry point `api` in [backend/demo/main.py](demo/main.py), deployed as a Cloud Run Python 3.12 HTTP function. Run the PowerShell commands from the repository root with an account authorized for a separate reproduction project. The backend uses the Firebase Admin SDK for Firestore and the Google Gen AI SDK for Vertex AI. The pinned direct dependencies are in [backend/demo/requirements.txt](demo/requirements.txt).
+The keychain backend uses the entry point `api` in [backend/demo/main.py](demo/main.py), deployed as a Cloud Run Python 3.12 HTTP function. Run the PowerShell commands from the repository root with an account authorized for a separate reproduction project. The backend uses the Firebase Admin SDK for Firestore and the Google Gen AI SDK for Vertex AI. The pinned direct dependencies are in [backend/demo/requirements.txt](demo/requirements.txt).
 
 ## Set up a separate project and Firestore database
 
@@ -35,7 +35,7 @@ The Cloud Run service account supplies Application Default Credentials for the A
 
 ## Deploy and set the endpoint
 
-Deploy in stub mode to check the installation. The Service URL must begin with https://ldrsharedpet-demo- and end in .run.app to match the Windows demo console’s host guard. Clients send application credentials and therefore need a Cloud Run endpoint that accepts invocation without a Google IAM token.
+Deploy in stub mode to check the installation. The keychains use the generated Cloud Run HTTPS URL with `/api` appended. They send application credentials, so the endpoint must accept invocation without a Google IAM token. When using the [optional PC test client](../simulator/README.md), choose a service URL that begins with `https://ldrsharedpet-demo-` and ends in `.run.app` to match its host guard.
 
 ```powershell
 $deployArgs = @(
@@ -68,7 +68,9 @@ gcloud auth application-default login
 .\.venv\Scripts\python.exe backend/tools/register_pair.py --create-demo-from backend/tools/pair.json --project $project --database $database
 ```
 
-The registration command requires `FIRESTORE_EMULATOR_HOST` to be unset. It atomically creates the pair and both users, and it fails if any ID already exists. Firestore stores the token hashes. Put each device’s own ID and token and the other device’s ID into the respective [Feather](../firmware/README.md) and [Windows](../simulator/README.md) configuration files. Use the exact `$apiUrl` with no trailing slash.
+The registration command requires `FIRESTORE_EMULATOR_HOST` to be unset. It atomically creates the pair and both users, and it fails if any ID already exists. Firestore stores the token hashes. Configure both Feathers using the [shared firmware guide](../firmware/README.md). Give each Feather its own registered `DEVICE_ID` and `DEVICE_TOKEN`, and set `PARTNER_ID` to the other Feather’s ID. Use the same `$apiUrl` for both Feathers with no trailing slash.
+
+For a PC-assisted test, follow the [optional PC test client setup](../simulator/README.md) to assign the registered test peer’s credentials to the console.
 
 After stub validation, enable live inference on the reproduction service:
 
@@ -76,7 +78,7 @@ After stub validation, enable live inference on the reproduction service:
 gcloud run services update $service --project=$project --region=$region --update-env-vars=GEMINI_STUB=0
 ```
 
-With both devices out of Space Mode, a fresh mood or check-in can invoke Vertex AI and create a companion event. The [demo walkthrough](../README.md#install-and-reproduce-the-demo) gives the client sequence. See [HTTP and storage behavior](API.md).
+With both devices out of Space Mode, a fresh mood or check-in can invoke Vertex AI and create a companion event. The [dual-keychain walkthrough](../README.md#configure-the-dual-keychain-system) gives the client sequence. See [HTTP and storage behavior](API.md).
 
 ## Local Docker smoke check
 
