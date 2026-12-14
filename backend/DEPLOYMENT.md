@@ -78,7 +78,7 @@ After stub validation, enable live inference on the reproduction service:
 gcloud run services update $service --project=$project --region=$region --update-env-vars=GEMINI_STUB=0
 ```
 
-With both devices out of Space Mode, a fresh mood or check-in can invoke Vertex AI and create a companion event. The [dual-keychain walkthrough](../README.md#configure-the-dual-keychain-system) gives the client sequence. See [HTTP and storage behavior](API.md).
+With both devices out of Space Mode, a fresh mood or check-in can invoke Vertex AI and create a companion event. The [dual-keychain walkthrough](../docs/INTEGRATION_GUIDE.md#reproduce-the-earlier-feather-v2-integration-build) gives the client sequence. See [HTTP and storage behavior](API.md).
 
 ## Local Docker smoke check
 

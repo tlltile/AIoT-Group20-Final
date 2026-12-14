@@ -4,7 +4,7 @@ Both keychains run the same app from [feather_v2/device/](feather_v2/device/). E
 
 ## Upload and run
 
-First create the pair and get its HTTPS URL using the [deployment guide](../backend/DEPLOYMENT.md). Run from the repository root in PowerShell using the virtual environment from the [README](../README.md#configure-the-dual-keychain-system). Copy the template once to create the ignored local `config.py`, then list the connected boards.
+First create the pair and get its HTTPS URL using the [deployment guide](../backend/DEPLOYMENT.md). Run from the repository root in PowerShell using the virtual environment from the [README](../docs/INTEGRATION_GUIDE.md#reproduce-the-earlier-feather-v2-integration-build). Copy the template once to create the ignored local `config.py`, then list the connected boards.
 
 ```powershell
 Copy-Item firmware/feather_v2/device/config.example.py firmware/feather_v2/device/config.py
@@ -37,7 +37,7 @@ Leave the first board running in its serial terminal while configuring and uploa
 | B3 | Open the menu | Advance the selection |
 | B4 | Replay the last received message on the OLED | — |
 
-The menu includes Presence, Space Mode, “I'm home”, “I'm safe”, “Call me”, Weather and Back. Weather is a retained menu path and needs a configured city and external weather service. The `SP` icon indicates Space Mode. Either Feather continues to display and acknowledge supported incoming events when Space Mode mutes its NeoPixel and PWM feedback. See the [incoming color table](../README.md#keychain-hardware).
+The menu includes Presence, Space Mode, “I'm home”, “I'm safe”, “Call me”, Weather and Back. Weather is a retained menu path and needs a configured city and external weather service. The `SP` icon indicates Space Mode. Either Feather continues to display and acknowledge supported incoming events when Space Mode mutes its NeoPixel and PWM feedback. See the [incoming color table](../docs/INTEGRATION_GUIDE.md#earlier-feather-v2-integration-hardware).
 
 The PWM driver plays a piezo blip or companion chime and drives two short haptic pulses on the motor pin for incoming hugs. A standalone RGB check runs in RAM when the main app is stopped:
 

@@ -1,6 +1,6 @@
 # Optional PC Test Client
 
-The Windows simulator is an optional development and validation utility that can act as the test peer for a physical keychain. It uses the Python 3.12 standard library. Use the [repository virtual environment](../README.md#configure-the-dual-keychain-system) and run these commands from the repository root in PowerShell.
+The Windows simulator is an optional development and validation utility that can act as the test peer for a physical keychain. It uses the Python 3.12 standard library. Use the [repository virtual environment](../docs/INTEGRATION_GUIDE.md#reproduce-the-earlier-feather-v2-integration-build) and run these commands from the repository root in PowerShell.
 
 ```powershell
 Copy-Item simulator/config.example.py simulator/config.py
