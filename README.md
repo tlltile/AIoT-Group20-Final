@@ -69,7 +69,33 @@ Use the S3-specific instructions for the assembled devices; the retained Feather
 
 ## Results
 
-The final team report documents the assembled pair and functional demonstrations. The earlier instrumented integration tests recorded 20 successful offline checks and Firestore companion-event creation intervals of 749 and 843 ms (not end-to-end device latency). Detailed methods and preliminary AI evaluation are available in the [validation record](docs/FINAL_VALIDATION.md) and [archived AI evaluation](https://github.com/tlltile/AIoT-Group20-Final/blob/13652943469999fac2a3a202e59d544b4ce6558c/evaluation/AI_EVALUATION.md).
+The final project delivered two fully assembled ESP32-S3 keychains with shared mood updates, haptic hugs, preset check-ins, Space Mode, voice-note controls, SOS alerts, and Gemini-powered companion interactions, as documented in the final team web report.
+
+### System validation
+
+The instrumented integration tests verified:
+
+- Bidirectional mood delivery, hugs, preset check-ins, and Space Mode.
+- OLED rendering and event-specific NeoPixel feedback.
+- Live Gemini companion replies limited to 60 ASCII characters.
+- Invalid device credentials rejected with HTTP 401.
+- 20 offline checks passed: 7 emulator regression tests and 13 smoke tests.
+
+### Performance evaluation
+
+| Metric | Result |
+| --- | --- |
+| Firestore mood-to-companion creation interval, observation 1 | 749 ms |
+| Firestore mood-to-companion creation interval, observation 2 | 843 ms |
+| Gemini with conversation history — median processing time | 737 ms |
+| Gemini with conversation history — p95 processing time | 887 ms |
+| Preliminary AI evaluation scenarios | 24 |
+
+The Firestore measurements represent event creation intervals, not complete device-to-device latency. The preliminary AI evaluation included 22 normal scenarios and two fault scenarios; the latency statistics describe the normal scenarios.
+
+See the [validation record](docs/FINAL_VALIDATION.md), [experimental evidence](docs/evidence/), and [archived AI evaluation](https://github.com/tlltile/AIoT-Group20-Final/blob/13652943469999fac2a3a202e59d544b4ce6558c/evaluation/AI_EVALUATION.md) for detailed methods and results. Additional prototype demonstrations are available in the final team web report.
+
+Long-term battery life and field reliability remain subjects for future evaluation.
 
 ## Team Contributions and Acknowledgments
 
