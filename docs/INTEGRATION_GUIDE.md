@@ -38,7 +38,7 @@ See the [pin allocation and wiring notes](../hardware/PIN_ALLOCATION.md) and the
 | [firmware/diagnostics/feather_v2_neopixel.py](../firmware/diagnostics/feather_v2_neopixel.py) | Standalone onboard RGB diagnostic |
 | [simulator/](../simulator/) | Optional PC development and validation utility with a private-config template |
 | [hardware/](../hardware/) and [docs/](../docs/) | Final wiring, reproduction evidence, and demo scope |
-| [Dockerfile](Dockerfile) | Optional container build of the final HTTP function |
+| [Dockerfile](../Dockerfile) | Optional container build of the final HTTP function |
 
 ## Reproduce the earlier Feather V2 integration build
 
@@ -64,11 +64,11 @@ For emulator-based verification with synthetic credentials and a Gemini stub, se
 
 ## Validation and future work
 
-The final team report presents the completed red and blue keychains and their functional demonstrations, including the SOS alert and voice-note interface. The earlier instrumented integration measurements below are a separate test phase. The final report’s 749 ms and 843 ms values are observed Firestore mood-to-companion creation intervals, not device-to-device latency. The preliminary Gemini-with-history evaluation recorded median 737 ms and p95 887 ms on normal scenarios (22 normal and two fault scenarios in the study). See the [archived evaluation](https://github.com/tlltile/AIoT-Group20-Final/blob/13652943469999fac2a3a202e59d544b4ce6558c/evaluation/AI_EVALUATION.md).
+The final team report presents the completed red and blue keychains and their functional demonstrations, including the SOS alert and voice-note interface. The earlier instrumented integration measurements below are a separate test phase. The final report’s 749 ms and 843 ms values are observed Firestore mood-to-companion creation intervals, not device-to-device latency. The preliminary Gemini-with-history evaluation recorded median 737 ms and p95 887 ms on normal scenarios (22 normal and 2 fault scenarios in the study). See the [archived evaluation](https://github.com/tlltile/AIoT-Group20-Final/blob/13652943469999fac2a3a202e59d544b4ce6558c/evaluation/AI_EVALUATION.md).
 
 
 The integrated demonstration paired one USB-powered Feather V2 breadboard with the Windows test client as its peer. An enclosure prototype represented the target form factor. The project team verified Wi-Fi association, authenticated HTTPS and HTTP 401 rejection, physical buttons and OLED rendering, bidirectional mood delivery, hugs, preset check-ins, Space Mode, live Gemini replies, Firestore persistence and acknowledgment, and onboard NeoPixel feedback. An observed Gemini reply was “Pip sends a cozy cuddle!” See the [final validation record](../docs/FINAL_VALIDATION.md) for detailed results.
 
 - **Earlier integration firmware scope:** Buttons, 128×64 OLED rendering, and onboard NeoPixel cues are fully integrated. Piezo output was verified in standalone audio tests; full integration of the external vibration motor and indicator LED, battery telemetry, deep sleep, city switching, and voice/BLE SOS routes are scoped for future hardware iterations.
-- **Earlier integration network security.** The bundled MicroPython Requests implementation disables server-certificate verification. Use disposable credentials on a trusted test network.
+- **Earlier integration network security:** The bundled MicroPython Requests implementation disables server-certificate verification. Use disposable credentials on a trusted test network.
 

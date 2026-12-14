@@ -2,7 +2,7 @@
 
 **Columbia University · EECS E4764 · Artificial Intelligence of Things · Group 20 · Fall 2026**
 
-Two keychains, one pet. LDR Shared Pet helps long-distance partners exchange moods, hugs and check-ins through a shared virtual pet named Pip. The completed red and blue ESP32-S3 keychains use the same hardware and firmware, with separate device identities.
+LDR Shared Pet helps long-distance partners exchange moods, hugs and check-ins through a shared virtual pet named Pip. The completed red and blue ESP32-S3 keychains use the same hardware and firmware, with separate device identities.
 
 ## Final project report
 
@@ -12,7 +12,7 @@ The report presents the assembled prototypes, interactive visualization, hardwar
 
 ## Features
 
-- Five moods: happy, calm, tired, busy and sad; presence and preset check-ins.
+- Five moods (happy, calm, tired, busy, sad), online presence status, and preset check-ins.
 - Haptic hugs, OLED pet expressions, NeoPixel feedback and Space Mode.
 - Voice notes, SOS alerts, weather, battery monitoring and sleep-aware communication.
 - Gemini-powered companion replies using shared context and memory.
@@ -65,11 +65,11 @@ This repository contains the integrated cloud/Gemini implementation and supporti
 | [hardware/designs/](hardware/designs/) | Enclosure design illustrations |
 | [docs/evidence/](docs/evidence/) | Integration diagrams and experimental evidence |
 
-Use the S3-specific instructions for the assembled devices; the retained Feather V2 wiring and firmware are not interchangeable. Keep all real credentials and private configuration files out of source archives.
+Use the S3-specific instructions for the assembled devices; the retained Feather V2 wiring and firmware are not interchangeable. Keep all real credentials and private configuration files out of version control and submission ZIPs.
 
 ## Results
 
-The final project delivered two fully assembled ESP32-S3 keychains with shared mood updates, haptic hugs, preset check-ins, Space Mode, voice-note controls, SOS alerts, and Gemini-powered companion interactions, as documented in the final team web report.
+End-to-end demonstrations of the assembled ESP32-S3 keychains—including voice notes and SOS alerts—are shown in the final team web report and demo video. The instrumented validation metrics below cover the earlier Feather V2 and cloud integration build.
 
 ### System validation
 
@@ -91,11 +91,11 @@ The instrumented integration tests verified:
 | Gemini with conversation history — p95 processing time | 887 ms |
 | Preliminary AI evaluation scenarios | 24 |
 
-The Firestore measurements represent event creation intervals, not complete device-to-device latency. The preliminary AI evaluation included 22 normal scenarios and two fault scenarios; the latency statistics describe the normal scenarios.
+The Firestore measurements represent event creation intervals, not complete device-to-device latency. The preliminary AI evaluation included 22 normal scenarios and 2 fault scenarios; the latency statistics describe the normal scenarios.
 
 See the [validation record](docs/FINAL_VALIDATION.md), [experimental evidence](docs/evidence/), and [archived AI evaluation](https://github.com/tlltile/AIoT-Group20-Final/blob/13652943469999fac2a3a202e59d544b4ce6558c/evaluation/AI_EVALUATION.md) for detailed methods and results. Additional prototype demonstrations are available in the final team web report.
 
-Long-term battery life and field reliability remain subjects for future evaluation.
+Long-term battery life and extended field reliability have not yet been evaluated.
 
 ## Team Contributions and Acknowledgments
 
