@@ -2,17 +2,17 @@
 
 **Columbia University · EECS E4764 · Artificial Intelligence of Things · Group 20 · Fall 2026**
 
-LDR Shared Pet is designed for two people in a long-distance relationship. Device A and Device B are identical Adafruit ESP32 Feather V2 keychains running the same MicroPython v1.29.0 firmware. Each partner can send and receive five moods (happy, calm, tired, busy, and sad), hugs, and three preset check-ins. An eligible mood or check-in from either keychain can trigger a reply from Pip, the pair’s shared virtual pet.
-
-Each keychain has four buttons, a 128×64 SSD1306 OLED, and an onboard NeoPixel. The buttons handle mood sharing, hugs, menus, message replay, and Space Mode. The OLED renders the local mood as Pip’s expression and displays incoming messages and companion replies. The NeoPixel signals incoming event types, and the firmware includes PWM paths for a piezo and a transistor-driven vibration motor.
+LDR Shared Pet is a low-effort check-in device for long-distance partners: two identical ESP32-S3 keychains share moods, presence, haptic hugs, preset check-ins and a virtual pet named Pip. The completed red and blue prototypes combine an OLED, four buttons, NeoPixel, vibration motor, piezo, microphone, battery fuel gauge and a 3D-printed enclosure. The final team report also describes voice notes, SOS alerts, weather, Space Mode and sleep-aware communication.
 
 ## Project Website / Web Report
 
-Read the [final project web report](project_website/index.html) for the system design, validation results, prototype media, and demonstration.
+- [Final team web report (interactive Claude Artifact)](https://claude.ai/artifact/4ecriXcsc7cMzkML3Sp7y2) — final product presentation by Aparnna Ajay, including the assembled pair and demonstrations.
+- [Earlier engineering report on GitHub Pages](https://tlltile.github.io/AIoT-Group20-Final/) — detailed integration methodology, Firestore evidence and preliminary AI evaluation.
+- [Local engineering report HTML](project_website/index.html).
 
-Visit the [published web report on GitHub Pages](https://tlltile.github.io/AIoT-Group20-Final/).
+The final course submission requires the exported website HTML and assets, designs, code and reproducibility instructions in a ZIP; the Artifact link is a supplementary viewing link, not a substitute for the exported files.
 
-To preview locally, run this command from the repository root:
+To preview the engineering report from the repository root:
 
 ```powershell
 python -m http.server 8000 --directory project_website
@@ -20,12 +20,18 @@ python -m http.server 8000 --directory project_website
 
 Open [the local preview](http://127.0.0.1:8000/).
 
+## Final build and source versions
+
+The final assembled pair uses the ESP32-S3 hardware and firmware maintained by Loon Wei Foo. The [pinned final hardware and firmware source](https://github.com/LoonWeiFoo/LDRSharedPet/tree/08347bd99f237dd28b342c1b01e86a3ff75ba477) includes the S3 pin map, BOM, wiring, enclosure guide, voice capture, SOS, sleep and battery logic. Use its [firmware instructions](https://github.com/LoonWeiFoo/LDRSharedPet/tree/08347bd99f237dd28b342c1b01e86a3ff75ba477/firmware/README.md) for the assembled S3 devices.
+
+This TL branch preserves Tongxuan Li's integrated Feather V2 firmware, cloud backend, Gemini pipeline and experimental evidence. The Feather V2 pin map and upload commands below apply to that earlier integration build only; they must not be used to wire or flash the S3 pair. The final S3 source is linked rather than silently replacing the previously validated integration code.
+
 ## System architecture
 
 ```mermaid
 flowchart LR
-    A["Device A<br/>ESP32 Feather V2 · Buttons, OLED, NeoPixel"]
-    B["Device B<br/>ESP32 Feather V2 · Buttons, OLED, NeoPixel"]
+    A["Device A<br/>ESP32-S3 · Buttons, OLED, NeoPixel"]
+    B["Device B<br/>ESP32-S3 · Buttons, OLED, NeoPixel"]
     API["Google Cloud Run<br/>Flask HTTP function (api)"]
     DB[("Cloud Firestore<br/>Pair, state, events, memory")]
     AI["Vertex AI Gemini<br/>Companion text"]
@@ -39,9 +45,26 @@ Each keychain uses its own registered device ID and bearer token. Its firmware c
 
 For an eligible mood or check-in, the backend calls Vertex AI Gemini after saving the original event. The prompt uses the current event, explicitly shared profile fields, and up to eight recent companion interactions. A companion reply becomes a separate event with a `-pet` suffix and up to 60 ASCII characters for the OLED. The server uses a canned fallback when model generation raises an error or returns no companion text. Space Mode mutes physical cues on whichever keychain enables it while preserving incoming OLED rendering and acknowledgments. It also pauses outgoing mood and presence sharing and suppresses new mood/check-in companion replies when either partner is in Space Mode. Hugs and check-ins still travel.
 
-## Keychain Hardware
+## Final ESP32-S3 keychain hardware
 
-Both Feather V2 keychains use the same peripheral connections.
+The final build uses the following GPIO assignments from the pinned team firmware configuration.
+
+| Peripheral | GPIO / setting |
+| --- | --- |
+| OLED | SDA 3, SCL 4, I2C power 7; SSD1306 128×64 |
+| Buttons B1–B4 | 5, 6, 9, 10 |
+| NeoPixel | Data 33, power 21 |
+| Motor and piezo | 11 and 12 |
+| INMP441 microphone | Power 15, SCK 18, WS 17, SD 16 |
+| Battery and switch | LiPo, MAX17048 fuel gauge, EN-to-GND rocker switch |
+
+See the [final pin map](https://github.com/LoonWeiFoo/LDRSharedPet/tree/08347bd99f237dd28b342c1b01e86a3ff75ba477/hardware/pinmap.csv), [BOM](https://github.com/LoonWeiFoo/LDRSharedPet/tree/08347bd99f237dd28b342c1b01e86a3ff75ba477/hardware/bom.csv), [wiring](https://github.com/LoonWeiFoo/LDRSharedPet/tree/08347bd99f237dd28b342c1b01e86a3ff75ba477/hardware/README.md) and [enclosure guide](https://github.com/LoonWeiFoo/LDRSharedPet/tree/08347bd99f237dd28b342c1b01e86a3ff75ba477/hardware/enclosure/README.md).
+
+B1 cycles mood, B2 sends a hug, B3 opens the menu, holding B4 records a voice note, and holding B1 + B4 triggers SOS. The S3 configuration defaults to 10-second live polling and one-minute sleep polling; the actual deployed settings may differ. The firmware includes a keychain-to-keychain SOS event and a separate BLE phone-location relay.
+
+## Earlier Feather V2 integration hardware
+
+The following wiring and notification colors document the earlier integration build retained in this repository.
 
 | Component | GPIO / setting |
 | --- | --- |
@@ -77,7 +100,7 @@ See the [pin allocation and wiring notes](hardware/PIN_ALLOCATION.md) and the [f
 | [hardware/](hardware/) and [docs/](docs/) | Final wiring, reproduction evidence, and demo scope |
 | [Dockerfile](Dockerfile) | Optional container build of the final HTTP function |
 
-## Configure the dual-keychain system
+## Reproduce the earlier Feather V2 integration build
 
 Use Python 3.12 on the setup computer. From the repository root in Windows PowerShell:
 
@@ -101,16 +124,19 @@ For emulator-based verification with synthetic credentials and a Gemini stub, se
 
 ## Validation and future work
 
+The final team report presents the completed red and blue keychains and their functional demonstrations, including the SOS alert and voice-note interface. The earlier instrumented integration measurements below are a separate test phase. The final report’s 749 ms and 843 ms values are observed Firestore mood-to-companion creation intervals, not device-to-device latency. The preliminary Gemini-with-history evaluation recorded median 737 ms and p95 887 ms on normal scenarios (22 normal and two fault scenarios in the study). See the [archived evaluation](https://github.com/tlltile/AIoT-Group20-Final/blob/13652943469999fac2a3a202e59d544b4ce6558c/evaluation/AI_EVALUATION.md).
+
+
 The integrated demonstration paired one USB-powered Feather V2 breadboard with the Windows test client as its peer. An enclosure prototype represented the target form factor. The project team verified Wi-Fi association, authenticated HTTPS and HTTP 401 rejection, physical buttons and OLED rendering, bidirectional mood delivery, hugs, preset check-ins, Space Mode, live Gemini replies, Firestore persistence and acknowledgment, and onboard NeoPixel feedback. An observed Gemini reply was “Pip sends a cozy cuddle!” See the [final validation record](docs/FINAL_VALIDATION.md) for detailed results.
 
-- **Peripherals and firmware scope:** Buttons, 128×64 OLED rendering, and onboard NeoPixel cues are fully integrated. Piezo output was verified in standalone audio tests; full integration of the external vibration motor and indicator LED, battery telemetry, deep sleep, city switching, and voice/BLE SOS routes are scoped for future hardware iterations.
-- **Network security.** The prototype firmware uses MicroPython TLS without root certificate pinning. Use disposable credentials on a trusted test network.
+- **Earlier integration firmware scope:** Buttons, 128×64 OLED rendering, and onboard NeoPixel cues are fully integrated. Piezo output was verified in standalone audio tests; full integration of the external vibration motor and indicator LED, battery telemetry, deep sleep, city switching, and voice/BLE SOS routes are scoped for future hardware iterations.
+- **Earlier integration network security.** The bundled MicroPython Requests implementation disables server-certificate verification. Use disposable credentials on a trusted test network.
 
 ## Team Contributions and Acknowledgments
 
 - **Loon Wei Foo** led hardware design, physical prototype development, peripheral integration, and hardware testing, and contributed the associated hardware control and embedded firmware code.
-- **Aparnna Ajay** developed the cloud backend and associated cloud software.
-- **Tongxuan Li** integrated Gemini AI and brought the hardware, embedded firmware, cloud backend, and generative AI components together in the final working prototype.
+- **Aparnna Ajay** developed the cloud backend and associated cloud software, contributed to hardware prototyping and embedded firmware, and created the final interactive web report with Claude assistance.
+- **Tongxuan Li** integrated Gemini AI and brought the hardware, embedded firmware, cloud backend, and generative AI components together in the integrated prototype, and conducted the preliminary AI evaluation.
 
 The bundled SSD1306 and MicroPython Requests drivers retain their [upstream notices](firmware/feather_v2/LIBRARY-NOTICES.txt) and [license text](firmware/feather_v2/LICENSE-micropython-lib.txt).
 
