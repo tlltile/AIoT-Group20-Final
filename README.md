@@ -8,7 +8,7 @@ Two keychains, one pet. LDR Shared Pet helps long-distance partners exchange moo
 
 [**View the final interactive web report**](https://claude.ai/artifact/4ecriXcsc7cMzkML3Sp7y2) · [System demonstration video](https://www.youtube.com/watch?v=EfvwdhUy4Dw)
 
-The report presents the assembled prototypes, interactive visualization, hardware design, cloud architecture and experimental results.
+The report presents the assembled prototypes, interactive visualization, hardware design, cloud architecture and experimental results. The website deliverable is maintained separately by Aparnna Ajay; this branch contains the engineering design and code materials.
 
 ## Features
 
@@ -62,13 +62,14 @@ This repository contains the integrated cloud/Gemini implementation and supporti
 | [backend/](backend/) | Integrated Cloud Run API, Firestore and Gemini implementation; [deployment guide](backend/DEPLOYMENT.md), [API reference](backend/API.md) |
 | [firmware/](firmware/), [hardware/](hardware/), [simulator/](simulator/) | Earlier Feather V2 integration and test tools; [reproduction guide](docs/INTEGRATION_GUIDE.md) |
 | [docs/](docs/) | Experimental evidence and engineering documentation |
-| [project_website/](project_website/) | Supporting engineering report and local HTML assets |
+| [hardware/designs/](hardware/designs/) | Enclosure design illustrations |
+| [docs/evidence/](docs/evidence/) | Integration diagrams and experimental evidence |
 
 Use the S3-specific instructions for the assembled devices; the retained Feather V2 wiring and firmware are not interchangeable. Keep all real credentials and private configuration files out of source archives.
 
 ## Results
 
-The final team report documents the assembled pair and functional demonstrations. The earlier instrumented integration tests recorded 20 successful offline checks and Firestore companion-event creation intervals of 749 and 843 ms (not end-to-end device latency). Detailed methods and preliminary AI evaluation are available in the [validation record](docs/FINAL_VALIDATION.md) and [supporting engineering report](https://tlltile.github.io/AIoT-Group20-Final/).
+The final team report documents the assembled pair and functional demonstrations. The earlier instrumented integration tests recorded 20 successful offline checks and Firestore companion-event creation intervals of 749 and 843 ms (not end-to-end device latency). Detailed methods and preliminary AI evaluation are available in the [validation record](docs/FINAL_VALIDATION.md) and [archived AI evaluation](https://github.com/tlltile/AIoT-Group20-Final/blob/13652943469999fac2a3a202e59d544b4ce6558c/evaluation/AI_EVALUATION.md).
 
 ## Team Contributions and Acknowledgments
 
